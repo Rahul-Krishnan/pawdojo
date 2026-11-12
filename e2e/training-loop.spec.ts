@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { login, TEST_EMAIL } from "./helpers";
+import { loadE2EEnv } from "./env";
 
 // RK-9: e2e coverage for the core training loop.
 //
@@ -30,11 +31,9 @@ let sessionIdsBefore = new Set<string>();
 let createdDogIds: string[] = [];
 
 function loadEnv() {
-  // Playwright runs in its own process and does not load .env.local; do it here
+  // Playwright runs in its own process and does not load env files; do it here
   // so the service-role admin client can connect (same pattern as streak.spec).
-  (process as unknown as { loadEnvFile: (p: string) => void }).loadEnvFile(
-    ".env.local"
-  );
+  loadE2EEnv();
 }
 
 test.beforeAll(async () => {
@@ -156,7 +155,7 @@ async function resetActiveDogForLoop(dogId: string, timezone: string) {
 }
 
 async function readStreakNumber(page: Page): Promise<number> {
-  const streakCard = page.locator('button:has-text(/days? focus/)');
+  const streakCard = page.locator("button", { hasText: /days? focus/ });
   await expect(streakCard).toBeVisible();
   const text = (await streakCard.locator("span").first().innerText()).trim();
   return Number.parseInt(text, 10);
