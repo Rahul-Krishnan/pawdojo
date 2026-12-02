@@ -10,6 +10,10 @@ name: Supabase migrations
 #   SUPABASE_DB_PASSWORD   production database password
 #   SUPABASE_PROJECT_REF   production project ref
 #
+# Supabase CLI v3: database commands target the local stack unless given
+# --remote (the linked project), and unattended changes to a hosted project
+# need --yes.
+#
 # Never change the production schema in the SQL Editor. Add a migration file.
 
 on:
@@ -42,26 +46,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
-          version: 2.105.0
+          version: 3.5.0
 
       - name: Link to production
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
 
       - name: Dry run (pull requests)
         if: github.event_name == 'pull_request'
-        run: supabase db push --dry-run
+        run: supabase db push --dry-run --yes --remote
 
       - name: Apply migrations (push to main)
         if: github.event_name == 'push'
-        run: supabase db push
+        run: supabase db push --yes --remote
 
       - name: Drift check (weekly and manual)
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
-          supabase migration list
-          out="$(supabase db push --dry-run 2>&1)"
+          supabase migration list --remote
+          out="$(supabase db push --dry-run --yes --remote 2>&1)"
           echo "$out"
           if ! echo "$out" | grep -qi "up to date"; then
             echo "::error::Production is behind supabase/migrations on main."
