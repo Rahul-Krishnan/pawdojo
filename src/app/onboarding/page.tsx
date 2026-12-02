@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { DogForm } from "@/components/onboarding/dog-form";
 import Image from "next/image";
+import Link from "next/link";
 
 export default async function OnboardingPage() {
   const supabase = await createClient();
@@ -32,6 +33,16 @@ export default async function OnboardingPage() {
       </p>
       <div className="mt-8 w-full max-w-sm">
         <DogForm />
+        {/* This page has no nav bar. Someone adding a second dog needs a way
+            back; a new user has nowhere to go until their first dog exists. */}
+        {hasExistingDogs && (
+          <Link
+            href="/profile"
+            className="mt-4 block text-center text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+          >
+            Cancel
+          </Link>
+        )}
       </div>
     </main>
   );

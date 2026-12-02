@@ -71,6 +71,9 @@ export async function updateTimezone(timezone: string) {
     .from("user_profiles")
     .update({
       timezone,
+      // Marks the zone as the user's own choice, so adding a dog never
+      // replaces it with the browser's.
+      timezone_set: true,
       updated_at: new Date().toISOString(),
     })
     .eq("id", user.id);

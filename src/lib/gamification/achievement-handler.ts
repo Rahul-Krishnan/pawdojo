@@ -7,48 +7,59 @@ import {
 } from "./achievements";
 import type { SessionData } from "./pipeline";
 
+// Postgres error code for a unique-constraint violation.
+const UNIQUE_VIOLATION = "23505";
+
 export async function handleAchievementCheck(
   data: SessionData
 ): Promise<{ achievementsUnlocked: string[] }> {
   const admin = createAdminClient();
 
-  const { data: defs } = await admin
-    .from("achievement_definitions")
-    .select("*");
+  // Every read below is independent, so issue them together. Run one after
+  // another they cost nine sequential round trips on every session log.
+  const [
+    { data: defs },
+    { data: userAchievements },
+    { data: dogRow },
+    { data: dogStreakRows },
+    { count: sessionCount },
+    { data: completions },
+    { data: allLessons },
+    { count: perfectCount },
+    { data: basicSkills },
+  ] = await Promise.all([
+    admin.from("achievement_definitions").select("*"),
+    admin.from("user_achievements").select("*").eq("user_id", data.userId),
+    // Stats are scoped to the active dog.
+    admin.from("dogs").select("total_xp").eq("id", data.dogId).single(),
+    // Read streak from dog_streaks (not user_profiles)
+    admin
+      .from("dog_streaks")
+      .select("current_streak")
+      .eq("dog_id", data.dogId)
+      .limit(1),
+    admin
+      .from("training_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("dog_id", data.dogId),
+    admin
+      .from("lesson_completions")
+      .select("lesson_id, lessons(skill_id, skills(key))")
+      .eq("dog_id", data.dogId),
+    admin.from("lessons").select("skill_id, skills(key)"),
+    admin
+      .from("training_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("dog_id", data.dogId)
+      .eq("rating", 5),
+    admin.from("skills").select("key").eq("category", "basics"),
+  ]);
 
   if (!defs || defs.length === 0) {
     return { achievementsUnlocked: [] };
   }
 
-  const { data: userAchievements } = await admin
-    .from("user_achievements")
-    .select("*")
-    .eq("user_id", data.userId);
-
-  // Build stats scoped to the active dog
-  const { data: dogRow } = await admin
-    .from("dogs")
-    .select("total_xp")
-    .eq("id", data.dogId)
-    .single();
-
-  // Read streak from dog_streaks (not user_profiles)
-  const { data: dogStreakRows } = await admin
-    .from("dog_streaks")
-    .select("current_streak")
-    .eq("dog_id", data.dogId)
-    .limit(1);
   const dogStreak = dogStreakRows?.[0];
-
-  const { count: sessionCount } = await admin
-    .from("training_sessions")
-    .select("id", { count: "exact", head: true })
-    .eq("dog_id", data.dogId);
-
-  const { data: completions } = await admin
-    .from("lesson_completions")
-    .select("lesson_id, lessons(skill_id, skills(key))")
-    .eq("dog_id", data.dogId);
 
   const completedLessonsBySkill: Record<string, number> = {};
   const countedLessons = new Set<string>();
@@ -61,10 +72,6 @@ export async function handleAchievementCheck(
     }
   }
 
-  const { data: allLessons } = await admin
-    .from("lessons")
-    .select("skill_id, skills(key)");
-
   const totalLessonsPerSkill: Record<string, number> = {};
   for (const l of allLessons ?? []) {
     const skill = l.skills as unknown as { key: string };
@@ -72,17 +79,6 @@ export async function handleAchievementCheck(
       totalLessonsPerSkill[skill.key] = (totalLessonsPerSkill[skill.key] ?? 0) + 1;
     }
   }
-
-  const { count: perfectCount } = await admin
-    .from("training_sessions")
-    .select("id", { count: "exact", head: true })
-    .eq("dog_id", data.dogId)
-    .eq("rating", 5);
-
-  const { data: basicSkills } = await admin
-    .from("skills")
-    .select("key")
-    .eq("category", "basics");
 
   const stats: UserStats = {
     currentStreak: dogStreak?.current_streak ?? 0,
@@ -114,39 +110,76 @@ export async function handleAchievementCheck(
 
   const result = evaluateAchievements(achievementDefs, stats, currentState);
 
-  for (const update of result.progressUpdates) {
-    await admin.from("user_achievements").upsert(
-      {
+  // One upsert for all progress rows. Writing them one at a time made a
+  // session log take ~10s (one round trip per achievement definition).
+  if (result.progressUpdates.length > 0) {
+    const unlockedAt = new Date().toISOString();
+    const { error: progressError } = await admin.from("user_achievements").upsert(
+      result.progressUpdates.map((update) => ({
         user_id: data.userId,
         achievement_def_id: update.achievementDefId,
         progress: update.progress,
-        unlocked_at:
-          result.newlyUnlocked.includes(update.achievementDefId)
-            ? new Date().toISOString()
-            : null,
-      },
+        unlocked_at: result.newlyUnlocked.includes(update.achievementDefId)
+          ? unlockedAt
+          : null,
+      })),
       { onConflict: "user_id,achievement_def_id" }
     );
+    if (progressError) {
+      // Stop here: with no unlocked_at stored, these awards would "unlock"
+      // again on every later log. Paying or announcing them now would repeat
+      // each time; the next successful log unlocks, pays and announces once.
+      console.error("user_achievements upsert failed", progressError);
+      return { achievementsUnlocked: [] };
+    }
   }
 
-  const unlockedNames: string[] = [];
-  for (const defId of result.newlyUnlocked) {
-    const def = achievementDefs.find((d) => d.id === defId);
-    if (def && def.xpReward > 0) {
-      await admin.from("xp_transactions").insert({
+  const unlockedDefs = result.newlyUnlocked
+    .map((defId) => achievementDefs.find((d) => d.id === defId))
+    .filter((def): def is AchievementDef => def !== undefined);
+
+  // Each reward keeps its own insert so one idempotency-key conflict cannot
+  // reject the others, but the inserts go out together and the XP totals are
+  // bumped once with the sum.
+  const rewarded = unlockedDefs.filter((def) => def.xpReward > 0);
+  const insertResults = await Promise.all(
+    rewarded.map((def) =>
+      admin.from("xp_transactions").insert({
         user_id: data.userId,
         action_type: "achievement_unlock",
-        action_ref: defId,
+        action_ref: def.id,
         xp_amount: def.xpReward,
-        idempotency_key: `${data.userId}:achievement:${defId}`,
-      });
+        idempotency_key: `${data.userId}:achievement:${def.id}`,
+      })
+    )
+  );
 
-      // Atomic XP increment for achievement rewards
-      await admin.rpc("increment_dog_xp", { dog_id_param: data.dogId, xp_amount: def.xpReward });
-      await admin.rpc("increment_user_xp", { user_id_param: data.userId, xp_amount: def.xpReward });
+  // The totals follow the ledger: only a reward whose row was written counts.
+  // A unique violation means it was already paid (a concurrent log, or an
+  // earlier one), which is expected and not worth a log line.
+  let rewardXp = 0;
+  insertResults.forEach(({ error }, index) => {
+    if (!error) {
+      rewardXp += rewarded[index].xpReward;
+    } else if (error.code !== UNIQUE_VIOLATION) {
+      console.error("achievement xp_transactions insert failed", error);
     }
-    if (def) unlockedNames.push(def.name);
+  });
+
+  // Check each RPC's error like xp-handler does: a silent failure here would
+  // leave the dog/user XP totals behind the recorded transactions.
+  if (rewardXp > 0) {
+    const [{ error: dogXpError }, { error: userXpError }] = await Promise.all([
+      admin.rpc("increment_dog_xp", { dog_id_param: data.dogId, xp_amount: rewardXp }),
+      admin.rpc("increment_user_xp", { user_id_param: data.userId, xp_amount: rewardXp }),
+    ]);
+    if (dogXpError) {
+      console.error("increment_dog_xp failed (achievement reward)", dogXpError);
+    }
+    if (userXpError) {
+      console.error("increment_user_xp failed (achievement reward)", userXpError);
+    }
   }
 
-  return { achievementsUnlocked: unlockedNames };
+  return { achievementsUnlocked: unlockedDefs.map((def) => def.name) };
 }

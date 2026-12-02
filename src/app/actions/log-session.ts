@@ -27,11 +27,19 @@ export async function logSession(formData: {
     return { error: "Missing lesson or skill" };
   }
 
-  const { data: lessonCheck } = await supabase
-    .from("lessons")
-    .select("id, skill_id")
-    .eq("id", formData.lessonId)
-    .single();
+  // Independent reads: issue them together rather than back to back.
+  const [{ data: lessonCheck }, { data: profileData }] = await Promise.all([
+    supabase
+      .from("lessons")
+      .select("id, skill_id")
+      .eq("id", formData.lessonId)
+      .single(),
+    supabase
+      .from("user_profiles")
+      .select("active_dog_id")
+      .eq("id", user.id)
+      .single(),
+  ]);
 
   if (!lessonCheck) {
     return { error: "Lesson not found" };
@@ -51,12 +59,6 @@ export async function logSession(formData: {
   if (formData.notes && formData.notes.length > 1000) {
     return { error: "Notes too long (max 1000 characters)" };
   }
-
-  const { data: profileData } = await supabase
-    .from("user_profiles")
-    .select("active_dog_id")
-    .eq("id", user.id)
-    .single();
 
   let dogId = profileData?.active_dog_id;
 
@@ -104,6 +106,9 @@ export async function logSession(formData: {
       user_id: user.id,
       dog_id: dog.id,
       skill_id: formData.skillId,
+      // Which lesson was practiced (migration 013). Without it a session can
+      // only be traced to its skill, and the UI named the wrong lesson.
+      lesson_id: formData.lessonId,
       rating: formData.rating,
       reps: formData.reps,
       duration_min: formData.durationMin,

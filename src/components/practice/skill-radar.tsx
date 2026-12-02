@@ -15,6 +15,10 @@ function abbreviate(name: string): string {
   return map[name] ?? name;
 }
 
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 export function SkillRadar({ skills }: { skills: SkillData[] }) {
   const n = skills.length;
   if (n < 3) return null;
@@ -26,9 +30,12 @@ export function SkillRadar({ skills }: { skills: SkillData[] }) {
   const cy = viewSize / 2;
 
   function polarToXY(angle: number, radius: number): [number, number] {
+    // Round to 2 decimals: Node and the browser can differ in the last digit
+    // of Math.cos/Math.sin, which made the server and client SVG markup
+    // disagree and React report a hydration mismatch on /progress.
     return [
-      cx + radius * Math.cos(angle - Math.PI / 2),
-      cy + radius * Math.sin(angle - Math.PI / 2),
+      round2(cx + radius * Math.cos(angle - Math.PI / 2)),
+      round2(cy + radius * Math.sin(angle - Math.PI / 2)),
     ];
   }
 

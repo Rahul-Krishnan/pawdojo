@@ -2,6 +2,11 @@ import { test, expect, type Page } from "playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { login, TEST_EMAIL } from "./helpers";
 import { loadE2EEnv } from "./env";
+import {
+  snapshotAccount,
+  restoreAccount,
+  type AccountSnapshot,
+} from "./account";
 
 // RK-9: e2e coverage for the core training loop.
 //
@@ -21,14 +26,12 @@ let admin: SupabaseClient;
 let userId: string;
 let activeDogId: string;
 
-// Snapshots of every table this suite mutates, so afterAll can restore the
-// account to its exact prior state regardless of what the app wrote.
-let dogSnapshots: SnapshotRow[] = [];
 let profileSnapshot: SnapshotRow | null = null;
-let streakSnapshots: SnapshotRow[] = [];
-let completionSnapshot: SnapshotRow[] = [];
-let sessionIdsBefore = new Set<string>();
 let createdDogIds: string[] = [];
+// Whole-account snapshot (see ./account.ts), restored in afterAll so the
+// append-only ledgers (xp_transactions, streak_events, user_achievements) are
+// put back along with everything else.
+let accountSnapshot: AccountSnapshot | null = null;
 
 function loadEnv() {
   // Playwright runs in its own process and does not load env files; do it here
@@ -38,6 +41,7 @@ function loadEnv() {
 
 test.beforeAll(async () => {
   loadEnv();
+  accountSnapshot = await snapshotAccount();
   admin = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -62,76 +66,19 @@ test.beforeAll(async () => {
     .eq("user_id", userId)
     .order("created_at");
   if (!dogs || dogs.length === 0) throw new Error("Test user has no dogs");
-  dogSnapshots = dogs;
   activeDogId = (profile?.active_dog_id as string) ?? (dogs[0].id as string);
 
-  // Snapshot the per-dog rows this suite mutates so afterAll can restore them.
-  // NOTE: skipped lessons are stored in an httpOnly cookie (see skip-lesson.ts),
-  // not a DB table, so they reset naturally per Playwright browser context and
-  // need no DB cleanup. The gamification pipeline also writes append-only rows
-  // (xp_transactions, streak_events, user_achievements) and bumps dogs.total_xp;
-  // we snapshot/restore dog_streaks, lesson_completions and dogs here. The
-  // append-only ledger rows from a real run are NOT pruned by this suite — see
-  // the PR note for that known residue.
-  const dogIds = dogs.map((d) => d.id as string);
-  const [{ data: streaks }, { data: completions }, { data: sessions }] =
-    await Promise.all([
-      admin.from("dog_streaks").select("*").in("dog_id", dogIds),
-      admin.from("lesson_completions").select("*").in("dog_id", dogIds),
-      admin.from("training_sessions").select("id").in("dog_id", dogIds),
-    ]);
-  streakSnapshots = streaks ?? [];
-  completionSnapshot = completions ?? [];
-  sessionIdsBefore = new Set((sessions ?? []).map((s) => s.id as string));
+  // Skipped lessons are stored in an httpOnly cookie (see skip-lesson.ts), not
+  // a DB table, so they reset per Playwright browser context. Everything the
+  // gamification pipeline writes is restored from accountSnapshot in afterAll.
 });
 
 test.afterAll(async () => {
-  if (!admin) return;
-  const dogIds = dogSnapshots.map((d) => d.id as string);
-
-  // Delete any sessions created during the run (rows whose id is new), then any
-  // newly created dogs, then restore the snapshotted rows. Order matters because
-  // of FK relationships (sessions/completions reference dogs).
-  const { data: sessionsNow } = await admin
-    .from("training_sessions")
-    .select("id")
-    .in("dog_id", [...dogIds, ...createdDogIds]);
-  const newSessionIds = (sessionsNow ?? [])
-    .map((s) => s.id as string)
-    .filter((id) => !sessionIdsBefore.has(id));
-  if (newSessionIds.length > 0) {
-    await admin.from("training_sessions").delete().in("id", newSessionIds);
-  }
-
-  // Restore lesson_completions and dog_streaks to their snapshots for the
-  // original dogs (delete-all-then-reinsert is simplest and exact).
-  await admin.from("lesson_completions").delete().in("dog_id", dogIds);
-  if (completionSnapshot.length > 0) {
-    await admin.from("lesson_completions").insert(completionSnapshot);
-  }
-  for (const row of streakSnapshots) {
-    await admin.from("dog_streaks").upsert(row);
-  }
-
-  // Restore each original dog row (notably dogs.total_xp / current_level, which
-  // the XP handler bumps when a session is logged).
-  for (const dog of dogSnapshots) {
-    await admin.from("dogs").upsert(dog);
-  }
-
-  // Remove dogs created by the onboarding / multi-dog specs and dependent rows.
-  if (createdDogIds.length > 0) {
-    await admin.from("training_sessions").delete().in("dog_id", createdDogIds);
-    await admin.from("lesson_completions").delete().in("dog_id", createdDogIds);
-    await admin.from("dog_streaks").delete().in("dog_id", createdDogIds);
-    await admin.from("dog_skill_progress").delete().in("dog_id", createdDogIds);
-    await admin.from("dogs").delete().in("id", createdDogIds);
-  }
-
-  // Restore the profile (active_dog_id may have changed via switch/onboarding).
-  if (profileSnapshot) {
-    await admin.from("user_profiles").upsert(profileSnapshot);
-  }
+  // Restores every row the test user owns and removes dogs created by the
+  // onboarding / multi-dog specs. This used to restore a few tables by hand and
+  // leave the XP, streak-event and achievement rows from each run behind, which
+  // made later runs start with awards already unlocked.
+  if (accountSnapshot) await restoreAccount(accountSnapshot);
 });
 
 // Reset the active dog's streak to a log-ready state before a test: intact but

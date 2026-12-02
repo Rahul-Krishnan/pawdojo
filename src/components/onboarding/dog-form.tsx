@@ -20,6 +20,9 @@ export function DogForm() {
       name,
       breed: breed || null,
       birthday: birthday || null,
+      // The server uses this to set the account timezone with the first dog;
+      // without it every account stays on the UTC default.
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? null,
     });
 
     if (result?.error) {

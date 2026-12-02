@@ -41,4 +41,26 @@ describe("SkillRadar", () => {
     expect(screen.getByText("Recall")).toBeInTheDocument();
     expect(screen.getByText("Focus")).toBeInTheDocument();
   });
+
+  // Found by e2e exploration (2026-12-02): /progress logged a React hydration
+  // mismatch because Node and the browser disagree in the last digit of
+  // Math.cos/Math.sin results (x="113.63202268935869" vs 113.6320226893587).
+  // Coordinates must be rounded so server and client markup are identical.
+  it("emits coordinates rounded to at most 2 decimals", () => {
+    const skills = Array.from({ length: 15 }, (_, i) => ({
+      name: `Skill ${i}`,
+      score: (i % 7) / 7,
+    }));
+    const { container } = render(<SkillRadar skills={skills} />);
+    const values: string[] = [];
+    for (const el of container.querySelectorAll("path, text, circle, line")) {
+      for (const attr of ["d", "x", "y", "cx", "cy", "x1", "y1", "x2", "y2"]) {
+        const value = el.getAttribute(attr);
+        if (value) values.push(...(value.match(/-?\d+\.\d+/g) ?? []));
+      }
+    }
+    expect(values.length).toBeGreaterThan(0);
+    const tooPrecise = values.filter((v) => v.split(".")[1].length > 2);
+    expect(tooPrecise).toEqual([]);
+  });
 });

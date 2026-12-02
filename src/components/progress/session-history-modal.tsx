@@ -81,10 +81,9 @@ export function SessionHistoryModal({
       .order("path_order")
       .then(({ data }) => {
         const map = new Map<string, LessonInfo>();
+        // Keyed by lesson id: each session names the lesson it was logged for.
         for (const lesson of data ?? []) {
-          if (!map.has(lesson.skill_id)) {
-            map.set(lesson.skill_id, lesson);
-          }
+          map.set(lesson.id, lesson);
         }
         setLessonsMap(map);
       });
@@ -94,14 +93,16 @@ export function SessionHistoryModal({
     setLoading(true);
     const { data } = await supabase
       .from("training_sessions")
-      .select("id, skill_id, rating, reps, duration_min, notes, logged_at, skills(name)")
+      .select("id, skill_id, lesson_id, rating, reps, duration_min, notes, logged_at, skills(name)")
       .eq("dog_id", dogId)
       .not("skill_id", "is", null)
       .order("logged_at", { ascending: false })
       .range(pageOffset, pageOffset + PAGE_SIZE - 1);
 
     const mapped = (data ?? []).map((row) => {
-      const lesson = lessonsMap.get(row.skill_id ?? "");
+      // Sessions from before migration 013 have no lesson and fall back to the
+      // skill name below.
+      const lesson = lessonsMap.get(row.lesson_id ?? "");
       return {
         id: row.id,
         lessonName: lesson?.title ?? (row.skills as unknown as { name: string })?.name ?? "Training",

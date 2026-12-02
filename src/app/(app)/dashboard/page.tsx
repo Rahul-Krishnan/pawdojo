@@ -50,7 +50,7 @@ export default async function DashboardPage() {
   const [{ data: completions }, { data: sessionRatings }, { data: recentSessions }, { data: dogStreakRows }, { count: freezeUsedCount }] = await Promise.all([
     supabase.from("lesson_completions").select("lesson_id").eq("dog_id", dog.id),
     supabase.from("training_sessions").select("skill_id, rating, logged_at").eq("dog_id", dog.id).not("skill_id", "is", null).not("rating", "is", null).order("logged_at", { ascending: false }),
-    supabase.from("training_sessions").select("id, skill_id, rating, reps, duration_min, notes, logged_at, skills(name)").eq("dog_id", dog.id).not("skill_id", "is", null).order("logged_at", { ascending: false }).limit(5),
+    supabase.from("training_sessions").select("id, skill_id, lesson_id, rating, reps, duration_min, notes, logged_at, skills(name)").eq("dog_id", dog.id).not("skill_id", "is", null).order("logged_at", { ascending: false }).limit(5),
     supabase.from("dog_streaks").select("*").eq("dog_id", dog.id).limit(1),
     // Running total of consumed streak saves. streak_events is user-scoped (no
     // dog_id column), so this counts across all of the user's dogs.
@@ -256,16 +256,20 @@ export default async function DashboardPage() {
       <RecentSessions
         dogId={dog.id}
         sessions={(recentSessions ?? []).map((session) => {
-          const lessonForSkill = (lessons ?? []).find((lesson) => lesson.skill_id === session.skill_id);
+          // Sessions logged before migration 013 have no lesson; label those
+          // by skill instead of guessing a lesson.
+          const lesson = session.lesson_id
+            ? (lessons ?? []).find((candidate) => candidate.id === session.lesson_id)
+            : undefined;
           return {
             id: session.id,
-            skillName: lessonForSkill?.title ?? (session.skills as unknown as { name: string })?.name ?? "Training",
+            skillName: lesson?.title ?? (session.skills as unknown as { name: string })?.name ?? "Training",
             rating: session.rating ?? 0,
             reps: session.reps ?? null,
             durationMin: session.duration_min ?? null,
             notes: session.notes ?? null,
             loggedAt: session.logged_at,
-            href: lessonForSkill ? `/lesson/${lessonForSkill.id}` : undefined,
+            href: lesson ? `/lesson/${lesson.id}` : undefined,
           };
         })}
       />

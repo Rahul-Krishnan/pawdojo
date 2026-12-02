@@ -169,6 +169,14 @@ describe("createDog validation/branching", () => {
     ).toEqual({ error: "Breed name too long" });
   });
 
+  it("returns the validation error for a future birthday (before any write)", async () => {
+    serverFake.current = makeServerClient({ user: USER });
+    expect(
+      await createDog({ name: "Rex", breed: null, birthday: "2099-01-01" })
+    ).toEqual({ error: "Birthday can't be in the future" });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
   it("returns a generic error when the insert fails", async () => {
     serverFake.current = makeServerClient({ user: USER });
     adminFake.current = makeServerClient({
@@ -262,6 +270,14 @@ describe("switchDog validation/branching", () => {
 // --- updateDog / updateTimezone ------------------------------------------
 
 describe("updateDog validation/branching", () => {
+  it("returns the validation error for a future birthday", async () => {
+    serverFake.current = makeServerClient({ user: USER });
+    expect(
+      await updateDog({ dogId: "dog-1", name: "Rex", breed: null, birthday: "2099-01-01" })
+    ).toEqual({ error: "Birthday can't be in the future" });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("returns Not authenticated when there is no user", async () => {
     serverFake.current = makeServerClient({ user: null });
     expect(

@@ -64,15 +64,21 @@ describe("SessionHistoryModal", () => {
     );
   });
 
-  it("renders fetched sessions joined to their lesson titles", async () => {
+  // Each session names the lesson it was logged for. Mapping by skill showed
+  // the skill's first lesson for every session (migration 013 added lesson_id).
+  it("renders fetched sessions joined to the lesson they were logged for", async () => {
     tableResults.lessons = {
-      data: [{ id: "l1", skill_id: "s1", title: "Sit Basics" }],
+      data: [
+        { id: "l1", skill_id: "s1", title: "Sit Basics" },
+        { id: "l2", skill_id: "s1", title: "Sit With a Cue" },
+      ],
     };
     tableResults.training_sessions = {
       data: [
         {
           id: "sess-1",
           skill_id: "s1",
+          lesson_id: "l2",
           rating: 4,
           reps: 8,
           duration_min: 5,
@@ -84,10 +90,36 @@ describe("SessionHistoryModal", () => {
     };
 
     render(<SessionHistoryModal dogId="dog-1" onClose={vi.fn()} />);
-    await waitFor(() =>
-      expect(screen.getByText("Sit Basics")).toBeInTheDocument()
-    );
+    const title = await screen.findByText("Sit With a Cue");
+    expect(title.closest("a")).toHaveAttribute("href", "/lesson/l2");
+    expect(screen.queryByText("Sit Basics")).not.toBeInTheDocument();
     expect(screen.getByText("good boy")).toBeInTheDocument();
     expect(screen.getByText(/8\+ reps/)).toBeInTheDocument();
+  });
+
+  it("labels a session with no recorded lesson by its skill, without a link", async () => {
+    tableResults.lessons = {
+      data: [{ id: "l1", skill_id: "s1", title: "Sit Basics" }],
+    };
+    tableResults.training_sessions = {
+      data: [
+        {
+          id: "sess-old",
+          skill_id: "s1",
+          lesson_id: null,
+          rating: 3,
+          reps: null,
+          duration_min: null,
+          notes: "from before",
+          logged_at: "2025-12-01T10:00:00.000Z",
+          skills: { name: "Sit" },
+        },
+      ],
+    };
+
+    render(<SessionHistoryModal dogId="dog-1" onClose={vi.fn()} />);
+    const title = await screen.findByText("Sit");
+    expect(title.closest("a")).toBeNull();
+    expect(screen.queryByText("Sit Basics")).not.toBeInTheDocument();
   });
 });
