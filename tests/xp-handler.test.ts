@@ -200,4 +200,36 @@ describe("handleXPAward orchestration", () => {
     expect(awardCall).toBeDefined();
     expect(awardCall!.args.p_day_start).toBe(expectedDayStart);
   });
+
+  it("uses the timezone the caller passed and does not read the profile again", async () => {
+    fake.current = makeFakeAdmin({
+      sessionLogCount: 0,
+      awardSessionXp: { data: 30, error: null },
+    });
+    const from = vi.spyOn(fake.current, "from");
+
+    const result = await handleXPAward({ ...baseSession, timezone: "Asia/Tokyo" });
+
+    expect(result.xpAwarded).toBe(30);
+    expect(from.mock.calls.map(([table]) => table)).not.toContain("user_profiles");
+  });
+
+  it("credits the session and lesson awards together in one pair of increments", async () => {
+    fake.current = makeFakeAdmin({
+      sessionLogCount: 0,
+      awardSessionXp: { data: 25, error: null },
+    });
+
+    const result = await handleXPAward({ ...baseSession, lessonId: "lesson-1" });
+
+    const increments = fake.current.rpcCalls.filter((c) => c.fn.startsWith("increment_"));
+    expect(increments.map((c) => c.fn).sort()).toEqual([
+      "increment_dog_xp",
+      "increment_user_xp",
+    ]);
+    for (const call of increments) {
+      expect(call.args.xp_amount).toBe(result.xpAwarded);
+    }
+    expect(result.xpAwarded).toBeGreaterThan(25);
+  });
 });

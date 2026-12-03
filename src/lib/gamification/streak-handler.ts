@@ -32,13 +32,17 @@ export async function handleStreakUpdate(
     return { streakUpdated: false };
   }
 
-  const { data: profile } = await admin
-    .from("user_profiles")
-    .select("timezone")
-    .eq("id", data.userId)
-    .single();
+  let storedTimezone = data.timezone;
+  if (storedTimezone === undefined) {
+    const { data: profile } = await admin
+      .from("user_profiles")
+      .select("timezone")
+      .eq("id", data.userId)
+      .single();
+    storedTimezone = profile?.timezone;
+  }
 
-  const timezone = profile?.timezone ?? "UTC";
+  const timezone = storedTimezone ?? "UTC";
 
   const currentState: StreakState = {
     currentStreak: streakRow.current_streak,
@@ -58,24 +62,27 @@ export async function handleStreakUpdate(
     return { streakUpdated: false };
   }
 
-  await admin
-    .from("dog_streaks")
-    .update({
-      current_streak: newState.currentStreak,
-      longest_streak: newState.longestStreak,
-      last_streak_date: newState.lastStreakDate,
-      freeze_available: newState.freezeAvailable,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("dog_id", data.dogId);
-
-  for (const event of events) {
-    await admin.from("streak_events").insert({
-      user_id: data.userId,
-      event_type: event.eventType,
-      streak_value: event.streakValue,
-    });
-  }
+  // The streak row and its event log do not read each other, so they are
+  // written together.
+  await Promise.all([
+    admin
+      .from("dog_streaks")
+      .update({
+        current_streak: newState.currentStreak,
+        longest_streak: newState.longestStreak,
+        last_streak_date: newState.lastStreakDate,
+        freeze_available: newState.freezeAvailable,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("dog_id", data.dogId),
+    ...events.map((event) =>
+      admin.from("streak_events").insert({
+        user_id: data.userId,
+        event_type: event.eventType,
+        streak_value: event.streakValue,
+      })
+    ),
+  ]);
 
   return { streakUpdated: true };
 }

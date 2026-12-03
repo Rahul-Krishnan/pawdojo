@@ -7,13 +7,18 @@ export async function handleXPAward(
 ): Promise<{ xpAwarded: number }> {
   const admin = createAdminClient();
 
-  // Fetch user timezone for correct day boundary
-  const { data: profileRow } = await admin
-    .from("user_profiles")
-    .select("timezone")
-    .eq("id", data.userId)
-    .single();
-  const storedTimezone = profileRow?.timezone ?? "UTC";
+  // The user's timezone sets the day boundary. The caller usually passes it;
+  // read it here only when it did not.
+  let profileTimezone = data.timezone;
+  if (profileTimezone === undefined) {
+    const { data: profileRow } = await admin
+      .from("user_profiles")
+      .select("timezone")
+      .eq("id", data.userId)
+      .single();
+    profileTimezone = profileRow?.timezone;
+  }
+  const storedTimezone = profileTimezone ?? "UTC";
 
   // eg for America/Los_Angeles (UTC-7), local midnight = 07:00 UTC. The write
   // side validates the timezone, but a value that predates that guard could
@@ -42,6 +47,46 @@ export async function handleXPAward(
     );
   }
 
+  // The session award and the lesson award do not read each other, so the two
+  // run side by side and their amounts are summed afterwards.
+  const [sessionXp, lessonXp] = await Promise.all([
+    awardSessionXp(admin, data, todayStartUtc),
+    data.lessonId ? awardLessonXp(admin, data, data.lessonId) : 0,
+  ]);
+  const totalXpAwarded = sessionXp + lessonXp;
+
+  // Atomic XP increment (prevents lost updates under concurrent writes). Check
+  // each RPC's error like the award above: a silent failure here would drop the
+  // dog/user XP totals out of sync with the recorded transactions.
+  if (totalXpAwarded > 0) {
+    const [{ error: dogXpError }, { error: userXpError }] = await Promise.all([
+      admin.rpc("increment_dog_xp", {
+        dog_id_param: data.dogId,
+        xp_amount: totalXpAwarded,
+      }),
+      admin.rpc("increment_user_xp", {
+        user_id_param: data.userId,
+        xp_amount: totalXpAwarded,
+      }),
+    ]);
+    if (dogXpError) {
+      console.error("increment_dog_xp failed", dogXpError);
+    }
+    if (userXpError) {
+      console.error("increment_user_xp failed", userXpError);
+    }
+  }
+
+  return { xpAwarded: totalXpAwarded };
+}
+
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+async function awardSessionXp(
+  admin: AdminClient,
+  data: SessionData,
+  todayStartUtc: Date
+): Promise<number> {
   // Scope the first-of-day check to session logs (S1). Counting all
   // xp_transactions let a lesson_complete earlier in the day suppress the
   // first-of-day session bonus.
@@ -53,8 +98,6 @@ export async function handleXPAward(
     .gte("awarded_at", todayStartUtc.toISOString());
 
   const isFirstOfDay = (todayCount ?? 0) === 0;
-
-  let totalXpAwarded = 0;
 
   // Session XP is awarded by award_session_xp (migration 009), which sums the
   // day's prior session XP, applies the cap, and inserts inside a single
@@ -79,58 +122,40 @@ export async function handleXPAward(
       p_cap: DAILY_SESSION_XP_CAP,
     }
   );
-  // Mirror the lesson-insert error handling below: only credit the award when
-  // the RPC succeeded. A returned 0 is NOT an error: award_session_xp returns 0
-  // by design on idempotent replay (migration 009, ON CONFLICT DO NOTHING), so
-  // we key off the error field, never off the value.
+  // Only credit the award when the RPC succeeded. A returned 0 is NOT an
+  // error: award_session_xp returns 0 by design on idempotent replay
+  // (migration 009, ON CONFLICT DO NOTHING), so we key off the error field,
+  // never off the value.
   if (sessionXpError) {
     console.error("award_session_xp failed", sessionXpError);
-  } else {
-    totalXpAwarded += awardedSessionXp ?? 0;
+    return 0;
   }
+  return awardedSessionXp ?? 0;
+}
 
-  if (data.lessonId) {
-    const lessonResult = calculateXPAward(
-      {
-        action: "lesson_complete",
-        dailySessionXpSoFar: 0,
-        isFirstOfDay: false,
-      },
-      data.userId,
-      `${data.dogId}:${data.lessonId}`
-    );
+async function awardLessonXp(
+  admin: AdminClient,
+  data: SessionData,
+  lessonId: string
+): Promise<number> {
+  const lessonResult = calculateXPAward(
+    {
+      action: "lesson_complete",
+      dailySessionXpSoFar: 0,
+      isFirstOfDay: false,
+    },
+    data.userId,
+    `${data.dogId}:${lessonId}`
+  );
 
-    const { error } = await admin.from("xp_transactions").insert({
-      user_id: data.userId,
-      action_type: "lesson_complete",
-      action_ref: data.lessonId,
-      xp_amount: lessonResult.cappedAmount,
-      idempotency_key: lessonResult.idempotencyKey,
-    });
-    if (!error) {
-      totalXpAwarded += lessonResult.cappedAmount;
-    }
-  }
-
-  // Atomic XP increment (prevents lost updates under concurrent writes). Check
-  // each RPC's error like the award above: a silent failure here would drop the
-  // dog/user XP totals out of sync with the recorded transactions.
-  if (totalXpAwarded > 0) {
-    const { error: dogXpError } = await admin.rpc("increment_dog_xp", {
-      dog_id_param: data.dogId,
-      xp_amount: totalXpAwarded,
-    });
-    if (dogXpError) {
-      console.error("increment_dog_xp failed", dogXpError);
-    }
-    const { error: userXpError } = await admin.rpc("increment_user_xp", {
-      user_id_param: data.userId,
-      xp_amount: totalXpAwarded,
-    });
-    if (userXpError) {
-      console.error("increment_user_xp failed", userXpError);
-    }
-  }
-
-  return { xpAwarded: totalXpAwarded };
+  // The idempotency key rejects a second completion of the same lesson, so an
+  // insert error means nothing was awarded.
+  const { error } = await admin.from("xp_transactions").insert({
+    user_id: data.userId,
+    action_type: "lesson_complete",
+    action_ref: lessonId,
+    xp_amount: lessonResult.cappedAmount,
+    idempotency_key: lessonResult.idempotencyKey,
+  });
+  return error ? 0 : lessonResult.cappedAmount;
 }

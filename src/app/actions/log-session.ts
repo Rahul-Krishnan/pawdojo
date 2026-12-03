@@ -36,7 +36,7 @@ export async function logSession(formData: {
       .single(),
     supabase
       .from("user_profiles")
-      .select("active_dog_id")
+      .select("active_dog_id, timezone")
       .eq("id", user.id)
       .single(),
   ]);
@@ -122,22 +122,77 @@ export async function logSession(formData: {
     return { error: "Failed to log session. Please try again." };
   }
 
-  // Only create lesson completion on first time (not retake)
-  // Use upsert with unique constraint to prevent duplicates from double-submits
-  if (!formData.isRetake) {
-    await admin.from("lesson_completions").upsert({
-      user_id: user.id,
-      dog_id: dog.id,
-      lesson_id: formData.lessonId,
-      score: formData.rating / 5,
-      xp_awarded: 0,
-    }, { onConflict: "dog_id,lesson_id", ignoreDuplicates: true });
-  }
+  // Streak and XP read neither of these writes, so they all start together.
+  // The pipeline holds its achievement check, which counts completions, until
+  // both have landed.
+  const bookkeeping = [
+    recordLessonCompletion(admin, user.id, dog.id, formData),
+    recordSkillProgress(admin, user.id, dog.id, formData),
+  ];
 
+  const pipelineResult = await runGamificationPipeline(
+    {
+      userId: user.id,
+      dogId: dog.id,
+      sessionId: session.id,
+      lessonId: formData.isRetake ? null : formData.lessonId,
+      skillId: formData.skillId,
+      rating: formData.rating,
+      // undefined when the profile row could not be read: the handlers then
+      // look the timezone up themselves.
+      timezone: profileData?.timezone,
+    },
+    bookkeeping
+  );
+
+  revalidatePath("/dashboard");
+  revalidatePath("/progress");
+  revalidatePath("/practice");
+
+  return {
+    success: true,
+    xpAwarded: pipelineResult.xpAwarded,
+    achievementsUnlocked: pipelineResult.achievementsUnlocked,
+    streakUpdated: pipelineResult.streakUpdated,
+  };
+}
+
+type AdminClient = ReturnType<typeof createAdminClient>;
+type SessionLogInput = {
+  lessonId: string;
+  skillId: string;
+  rating: number;
+  isRetake?: boolean;
+};
+
+// Only create lesson completion on first time (not retake). Upsert on the
+// unique constraint so a double-submit cannot create duplicates.
+async function recordLessonCompletion(
+  admin: AdminClient,
+  userId: string,
+  dogId: string,
+  formData: SessionLogInput
+) {
+  if (formData.isRetake) return;
+  await admin.from("lesson_completions").upsert({
+    user_id: userId,
+    dog_id: dogId,
+    lesson_id: formData.lessonId,
+    score: formData.rating / 5,
+    xp_awarded: 0,
+  }, { onConflict: "dog_id,lesson_id", ignoreDuplicates: true });
+}
+
+async function recordSkillProgress(
+  admin: AdminClient,
+  userId: string,
+  dogId: string,
+  formData: SessionLogInput
+) {
   const { data: existingProgress } = await admin
     .from("dog_skill_progress")
     .select("*")
-    .eq("dog_id", dog.id)
+    .eq("dog_id", dogId)
     .eq("skill_id", formData.skillId)
     .single();
 
@@ -153,31 +208,11 @@ export async function logSession(formData: {
       .eq("id", existingProgress.id);
   } else {
     await admin.from("dog_skill_progress").insert({
-      user_id: user.id,
-      dog_id: dog.id,
+      user_id: userId,
+      dog_id: dogId,
       skill_id: formData.skillId,
       lessons_done: formData.isRetake ? 0 : 1,
       last_practiced_at: new Date().toISOString(),
     });
   }
-
-  const pipelineResult = await runGamificationPipeline({
-    userId: user.id,
-    dogId: dog.id,
-    sessionId: session.id,
-    lessonId: formData.isRetake ? null : formData.lessonId,
-    skillId: formData.skillId,
-    rating: formData.rating,
-  });
-
-  revalidatePath("/dashboard");
-  revalidatePath("/progress");
-  revalidatePath("/practice");
-
-  return {
-    success: true,
-    xpAwarded: pipelineResult.xpAwarded,
-    achievementsUnlocked: pipelineResult.achievementsUnlocked,
-    streakUpdated: pipelineResult.streakUpdated,
-  };
 }
