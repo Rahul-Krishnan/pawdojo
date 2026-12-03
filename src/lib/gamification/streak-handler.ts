@@ -64,7 +64,7 @@ export async function handleStreakUpdate(
 
   // The streak row and its event log do not read each other, so they are
   // written together.
-  await Promise.all([
+  const [{ error: streakError }] = await Promise.all([
     admin
       .from("dog_streaks")
       .update({
@@ -83,6 +83,13 @@ export async function handleStreakUpdate(
       })
     ),
   ]);
+
+  if (streakError) {
+    // The new streak was not saved, so there is no figure to report: the
+    // computed one would disagree with the dashboard.
+    console.error("dog_streaks update failed", streakError);
+    return { streakUpdated: false, currentStreak: null };
+  }
 
   return { streakUpdated: true, currentStreak: newState.currentStreak };
 }

@@ -177,11 +177,14 @@ describe("SessionCelebration", () => {
       // The old belt fills to its target, not past it.
       expect(screen.getByText("400 / 400")).toBeInTheDocument();
       expect(screen.queryByText("New belt")).not.toBeInTheDocument();
+      // The bar's value is for the belt on screen: full, not the new belt's 1%.
+      expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
 
       act(() => void vi.advanceTimersByTime(1600));
       expect(screen.getByText("Yellow Belt")).toBeInTheDocument();
       expect(screen.getByText("New belt")).toBeInTheDocument();
       expect(screen.getByText("415 / 1,600")).toBeInTheDocument();
+      expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
       expect(sounds.playLevelUp).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();

@@ -23,7 +23,9 @@ export type PipelineResult = {
   // XP the unlocked awards added, on top of xpAwarded.
   awardXp: number;
   // The dog's XP after the session and its awards. Null when it could not be
-  // read.
+  // read, or when the session's XP did not reach it: the total would then
+  // lack XP that xpAwarded reports, and a belt drawn from the two would be
+  // wrong.
   totalXp: number | null;
 };
 
@@ -49,6 +51,6 @@ export async function runGamificationPipeline(
     xpAwarded: xpResult.xpAwarded,
     achievementsUnlocked: achievementResult.achievementsUnlocked,
     awardXp: achievementResult.awardXp,
-    totalXp: achievementResult.totalXp,
+    totalXp: xpResult.dogXpCredited ? achievementResult.totalXp : null,
   };
 }

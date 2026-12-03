@@ -219,7 +219,10 @@ describe("handleXPAward tolerates a malformed stored timezone (B1)", () => {
       awardedSessionXp: 25,
     });
 
-    await expect(handleXPAward(session)).resolves.toEqual({ xpAwarded: 25 });
+    await expect(handleXPAward(session)).resolves.toEqual({
+      xpAwarded: 25,
+      dogXpCredited: true,
+    });
   });
 });
 

@@ -16,7 +16,9 @@ const BELT_FILL_DURATION = 0.7;
 const FOCUS_AT = 1.05;
 const PROMOTION_AT = BELT_AT + BELT_FILL_DURATION + 0.15;
 
-const CONFETTI_COLORS = ["#EA171D", "#d4a94e", "#036D46", "#e8cc96", "#1E1A16"];
+// The last piece is ink on the light background and cream on the dark one,
+// where ink would be the background's own colour.
+const CONFETTI_COLORS = ["#EA171D", "#d4a94e", "#036D46", "#e8cc96", null];
 const CONFETTI_COUNT = 36;
 
 // Render must stay pure, so the confetti spread comes from a fixed hash of
@@ -145,7 +147,7 @@ export function SessionCelebration({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-surface dark:bg-dark-base"
+      className="fixed inset-0 z-[60] flex flex-col overflow-x-hidden overflow-y-auto bg-surface dark:bg-dark-base"
     >
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <div className="flex flex-1 flex-col items-center justify-center">
@@ -260,7 +262,7 @@ export function SessionCelebration({
                       aria-label={`Progress to ${shownBelt.nextBelt?.name ?? shownBelt.belt.name}`}
                       aria-valuemin={0}
                       aria-valuemax={100}
-                      aria-valuenow={Math.round(after?.progressPercent ?? 0)}
+                      aria-valuenow={Math.round(barTo)}
                       className="mt-2 h-2.5 overflow-hidden rounded-full bg-gray-200/70 dark:bg-gray-700/50"
                     >
                       <motion.div
@@ -336,6 +338,7 @@ function Confetti() {
         const height = index % 3 === 0 ? width * 2.4 : width;
         // Each value carries the timing itself: a value with its own
         // transition does not inherit the shared duration or delay.
+        const color = CONFETTI_COLORS[index % CONFETTI_COLORS.length];
         const timing = {
           delay: 0.1 + spread(index, 7) * 0.15,
           duration: 1.7 + spread(index, 8) * 0.8,
@@ -360,10 +363,10 @@ function Confetti() {
             style={{
               width,
               height,
-              backgroundColor: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+              backgroundColor: color ?? undefined,
               borderRadius: index % 4 === 1 ? "9999px" : "2px",
             }}
-            className="absolute left-1/2 top-1/2"
+            className={`absolute left-1/2 top-1/2 ${color ? "" : "bg-dark-base dark:bg-surface"}`}
           />
         );
       })}

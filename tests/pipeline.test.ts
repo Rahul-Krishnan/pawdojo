@@ -45,7 +45,7 @@ beforeEach(() => {
 describe("runGamificationPipeline", () => {
   it("maps each handler's result onto the combined PipelineResult", async () => {
     handleStreakUpdate.mockResolvedValue({ streakUpdated: true, currentStreak: 4 });
-    handleXPAward.mockResolvedValue({ xpAwarded: 35 });
+    handleXPAward.mockResolvedValue({ xpAwarded: 35, dogXpCredited: true });
     handleAchievementCheck.mockResolvedValue({
       achievementsUnlocked: ["First Steps", "Hot Streak"],
       awardXp: 50,
@@ -62,6 +62,23 @@ describe("runGamificationPipeline", () => {
       awardXp: 50,
       totalXp: 185,
     });
+  });
+
+  // The belt is drawn from the total and the XP earned. With the session's XP
+  // missing from the total, the two would disagree.
+  it("withholds the total when the session's XP did not reach the dog", async () => {
+    handleStreakUpdate.mockResolvedValue({ streakUpdated: false, currentStreak: null });
+    handleXPAward.mockResolvedValue({ xpAwarded: 35, dogXpCredited: false });
+    handleAchievementCheck.mockResolvedValue({
+      achievementsUnlocked: [],
+      awardXp: 0,
+      totalXp: 410,
+    });
+
+    const result = await runGamificationPipeline(data);
+
+    expect(result.xpAwarded).toBe(35);
+    expect(result.totalXp).toBeNull();
   });
 
   it("runs the handlers in order: streak, then XP, then achievements", async () => {

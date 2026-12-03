@@ -20,6 +20,7 @@ type Write = {
 function makeFakeAdmin(config: {
   dogStreakRow: Row | null;
   profile: Row | null;
+  updateError?: Row;
 }) {
   const writes: Write[] = [];
 
@@ -59,7 +60,7 @@ function makeFakeAdmin(config: {
               payload: q._payload,
               filter: { ...q._filter },
             });
-            return Promise.resolve({ data: null, error: null });
+            return Promise.resolve({ data: null, error: config.updateError ?? null });
           }
           return q;
         },
@@ -182,6 +183,25 @@ describe("handleStreakUpdate", () => {
     );
     // Yesterday (UTC) + today => consecutive day, so the stored 4 becomes 5.
     expect(update?.payload?.current_streak).toBe(5);
+  });
+
+  it("reports no streak when the new one could not be saved", async () => {
+    fake.current = makeFakeAdmin({
+      dogStreakRow: {
+        dog_id: "dog-1",
+        current_streak: 4,
+        longest_streak: 4,
+        last_streak_date: utcDate(-1),
+        freeze_available: 2,
+      },
+      profile: null,
+      updateError: { message: "update failed" },
+    });
+
+    const result = await handleStreakUpdate(session);
+
+    expect(result.streakUpdated).toBe(false);
+    expect(result.currentStreak).toBeNull();
   });
 
   it("uses the timezone the caller passed and does not read the profile again", async () => {

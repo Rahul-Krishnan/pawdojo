@@ -4,7 +4,7 @@ import type { SessionData } from "./pipeline";
 
 export async function handleXPAward(
   data: SessionData
-): Promise<{ xpAwarded: number }> {
+): Promise<{ xpAwarded: number; dogXpCredited: boolean }> {
   const admin = createAdminClient();
 
   // The user's timezone sets the day boundary. The caller usually passes it;
@@ -58,6 +58,7 @@ export async function handleXPAward(
   // Atomic XP increment (prevents lost updates under concurrent writes). Check
   // each RPC's error like the award above: a silent failure here would drop the
   // dog/user XP totals out of sync with the recorded transactions.
+  let dogXpCredited = true;
   if (totalXpAwarded > 0) {
     const [{ error: dogXpError }, { error: userXpError }] = await Promise.all([
       admin.rpc("increment_dog_xp", {
@@ -71,13 +72,16 @@ export async function handleXPAward(
     ]);
     if (dogXpError) {
       console.error("increment_dog_xp failed", dogXpError);
+      dogXpCredited = false;
     }
     if (userXpError) {
       console.error("increment_user_xp failed", userXpError);
     }
   }
 
-  return { xpAwarded: totalXpAwarded };
+  // xpAwarded is what the ledger recorded. dogXpCredited says whether it also
+  // reached the dog's total, which is what the belt is drawn from.
+  return { xpAwarded: totalXpAwarded, dogXpCredited };
 }
 
 type AdminClient = ReturnType<typeof createAdminClient>;

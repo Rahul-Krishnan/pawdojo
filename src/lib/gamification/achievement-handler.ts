@@ -64,6 +64,9 @@ export async function handleAchievementCheck(
 
   // This read runs after the session's XP is awarded (the pipeline orders
   // it), so it is the dog's total with the session in and the awards not yet.
+  // A second log for the same dog landing between this read and the return is
+  // not counted, so the celebration can show a total short by that log's XP.
+  // The stored total stays right; only that one screen is behind.
   const totalXpBeforeAwards: number | null = dogRow?.total_xp ?? null;
 
   if (!defs || defs.length === 0) {
