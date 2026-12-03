@@ -34,16 +34,20 @@ function headlineNote(rating: number) {
 
 export function SessionCelebration({
   xpAwarded,
-  totalXpBefore,
+  awardXp,
+  totalXp,
   rating,
   currentStreak,
   streakUpdated,
   onContinue,
 }: {
+  // XP for the session itself.
   xpAwarded: number;
-  // The dog's XP before this session. Null when it could not be read, and the
-  // belt row is left out rather than drawn from a guess.
-  totalXpBefore: number | null;
+  // XP from awards this session unlocked, on top of xpAwarded.
+  awardXp: number;
+  // The dog's XP after both, as the server counted it. Null when it could not
+  // be read, and the belt row is left out rather than drawn from a guess.
+  totalXp: number | null;
   rating: number;
   currentStreak: number | null;
   streakUpdated: boolean;
@@ -52,36 +56,38 @@ export function SessionCelebration({
   const reduceMotion = useReducedMotion() ?? false;
   const titleId = useId();
 
+  const earnedXp = xpAwarded + awardXp;
+  const totalXpAfter = totalXp;
+  const totalXpBefore = totalXp === null ? null : Math.max(totalXp - earnedXp, 0);
   const before =
     totalXpBefore === null
       ? null
       : getBeltProgress(calculateLevel(totalXpBefore), totalXpBefore);
-  const totalXpAfter = totalXpBefore === null ? null : totalXpBefore + xpAwarded;
   const after =
     totalXpAfter === null
       ? null
       : getBeltProgress(calculateLevel(totalXpAfter), totalXpAfter);
   const beltUp = before !== null && after !== null && before.belt.name !== after.belt.name;
 
-  const [shownXp, setShownXp] = useState(reduceMotion ? xpAwarded : 0);
+  const [shownXp, setShownXp] = useState(reduceMotion ? earnedXp : 0);
   // On a belt-up the bar first fills the old belt, then swaps to the new one.
   const [promoted, setPromoted] = useState(reduceMotion);
 
   useEffect(() => {
-    if (reduceMotion || xpAwarded <= 0) return;
-    const controls = animate(0, xpAwarded, {
+    if (reduceMotion || earnedXp <= 0) return;
+    const controls = animate(0, earnedXp, {
       delay: XP_AT,
       duration: XP_COUNT_DURATION,
       ease: "easeOut",
       onUpdate: (value) => setShownXp(Math.round(value)),
     });
     return () => controls.stop();
-  }, [reduceMotion, xpAwarded]);
+  }, [reduceMotion, earnedXp]);
 
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
     playSuccess();
-    if (xpAwarded > 0) {
+    if (earnedXp > 0) {
       timers.push(setTimeout(playXpEarned, XP_AT * 1000));
     }
     if (streakUpdated) {
@@ -96,7 +102,7 @@ export function SessionCelebration({
       );
     }
     return () => timers.forEach(clearTimeout);
-  }, [xpAwarded, streakUpdated, beltUp]);
+  }, [earnedXp, streakUpdated, beltUp]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -187,7 +193,7 @@ export function SessionCelebration({
           </motion.p>
 
           <div className="mt-7 w-full space-y-2.5">
-            {xpAwarded > 0 && (
+            {earnedXp > 0 && (
               <motion.div
                 {...rowMotion(XP_AT - 0.1)}
                 className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-surface-elevated px-4 py-3.5 dark:border-dark-border dark:bg-dark-elevated"
@@ -195,8 +201,15 @@ export function SessionCelebration({
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-success-100 text-success-600 dark:bg-success-900/40 dark:text-success-300">
                   <BoneIcon size={20} />
                 </span>
-                <span className="flex-1 text-sm font-semibold text-gray-700 dark:text-gray-200">
-                  XP earned
+                <span className="flex-1">
+                  <span className="block text-sm font-semibold text-gray-700 dark:text-gray-200">
+                    XP earned
+                  </span>
+                  {awardXp > 0 && (
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">
+                      Includes {awardXp} XP from awards
+                    </span>
+                  )}
                 </span>
                 <span className="font-heading text-2xl font-bold text-xp dark:text-success-300">
                   +{shownXp} XP

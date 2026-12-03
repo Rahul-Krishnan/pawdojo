@@ -163,7 +163,8 @@ describe("handleAchievementCheck orchestration", () => {
         },
       ],
       userAchievements: [],
-      dogRow: { total_xp: 0 },
+      // The session's own XP is already in the total when this handler runs.
+      dogRow: { total_xp: 35 },
       dogStreakRows: [{ current_streak: 1 }],
       sessionCount: 1,
       perfectCount: 1,
@@ -175,6 +176,10 @@ describe("handleAchievementCheck orchestration", () => {
     const result = await handleAchievementCheck(session);
 
     expect(result.achievementsUnlocked).toContain("First Steps");
+    // The celebration draws its belt bar from these: the award's XP and the
+    // dog's total with it added.
+    expect(result.awardXp).toBe(50);
+    expect(result.totalXp).toBe(85);
 
     // Progress upsert recorded.
     const progressUpsert = fake.current.upserts.find(
@@ -232,6 +237,39 @@ describe("handleAchievementCheck orchestration", () => {
     ).toBe(false);
   });
 
+  // The celebration shows these figures next to the dashboard's, so an award
+  // whose XP never reached the dog's total must not be counted.
+  it("reports no award XP when the dog's total could not be bumped", async () => {
+    fake.current = makeFakeAdmin({
+      defs: [
+        {
+          id: "def-1",
+          key: "first_session",
+          name: "First Steps",
+          description: "Log your first session",
+          condition_type: "total_sessions",
+          condition_value: { threshold: 1 },
+          xp_reward: 50,
+        },
+      ],
+      userAchievements: [],
+      dogRow: { total_xp: 35 },
+      dogStreakRows: [{ current_streak: 1 }],
+      sessionCount: 1,
+      perfectCount: 0,
+      completions: [],
+      allLessons: [],
+      basicSkills: [],
+      rpcError: { message: "increment failed" },
+    });
+
+    const result = await handleAchievementCheck(session);
+
+    expect(result.achievementsUnlocked).toContain("First Steps");
+    expect(result.awardXp).toBe(0);
+    expect(result.totalXp).toBe(35);
+  });
+
   // Found by e2e exploration (2026-12-02): logging a session took ~10s because
   // every achievement's progress row was upserted in its own round trip (26
   // definitions => 26 sequential requests). Progress must go out as one batch.
@@ -260,6 +298,9 @@ describe("handleAchievementCheck orchestration", () => {
     const result = await handleAchievementCheck(session);
 
     expect(result.achievementsUnlocked).toEqual(["one"]);
+    // Awards that pay no XP leave the total where the session put it.
+    expect(result.awardXp).toBe(0);
+    expect(result.totalXp).toBe(0);
     const progressUpserts = fake.current.upserts.filter(
       (u) => u.table === "user_achievements"
     );

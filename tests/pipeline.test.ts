@@ -48,6 +48,8 @@ describe("runGamificationPipeline", () => {
     handleXPAward.mockResolvedValue({ xpAwarded: 35 });
     handleAchievementCheck.mockResolvedValue({
       achievementsUnlocked: ["First Steps", "Hot Streak"],
+      awardXp: 50,
+      totalXp: 185,
     });
 
     const result = await runGamificationPipeline(data);
@@ -57,6 +59,8 @@ describe("runGamificationPipeline", () => {
       currentStreak: 4,
       xpAwarded: 35,
       achievementsUnlocked: ["First Steps", "Hot Streak"],
+      awardXp: 50,
+      totalXp: 185,
     });
   });
 

@@ -125,34 +125,33 @@ describe("SessionLogForm", () => {
     expect(await screen.findByText("+25 XP", {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
-  it("fills the belt bar from the dog's XP and reports the focus streak", async () => {
+  it("shows the server's XP total, awards included, and the focus streak", async () => {
     logSession.mockResolvedValue({
       success: true,
-      xpAwarded: 20,
-      achievementsUnlocked: [],
+      xpAwarded: 35,
+      awardXp: 100,
+      totalXp: 135,
+      achievementsUnlocked: ["First Steps"],
       currentStreak: 4,
       streakUpdated: true,
     });
-    renderForm({ dogTotalXp: 345 });
+    renderForm();
     fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
 
-    expect(await screen.findByText("365 / 400")).toBeInTheDocument();
+    expect(await screen.findByText("135 / 400")).toBeInTheDocument();
+    expect(await screen.findByText("+135 XP", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText("Includes 100 XP from awards")).toBeInTheDocument();
     expect(screen.getByText("Focus extended")).toBeInTheDocument();
     expect(screen.getByText("4 days")).toBeInTheDocument();
   });
 
-  // Regression: the action revalidates the lesson page, which hands the form
-  // the dog's XP with this session already in it. Adding the award to that
-  // counted the session twice (335 showed as 370, and worse with awards).
-  it("keeps the belt total when the page refreshes the dog's XP after the log", async () => {
+  it("leaves the belt row out when the action returns no total", async () => {
     logSession.mockResolvedValue({ success: true, xpAwarded: 20, achievementsUnlocked: [] });
-    const props = { lessonId: "lesson-1", skillId: "skill-1", xpReward: 10, onClose: vi.fn() };
-    const { rerender } = render(<SessionLogForm {...props} dogTotalXp={345} />);
+    renderForm();
     fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
-    expect(await screen.findByText("365 / 400")).toBeInTheDocument();
 
-    rerender(<SessionLogForm {...props} dogTotalXp={365} />);
-    expect(screen.getByText("365 / 400")).toBeInTheDocument();
+    await screen.findByText("Session logged!");
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
   it("stays on the celebration until Continue, then goes to the dashboard", async () => {

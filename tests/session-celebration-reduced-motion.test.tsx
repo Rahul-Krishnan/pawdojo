@@ -23,7 +23,8 @@ describe("SessionCelebration with reduced motion", () => {
     render(
       <SessionCelebration
         xpAwarded={20}
-        totalXpBefore={395}
+        awardXp={0}
+        totalXp={415}
         rating={4}
         currentStreak={3}
         streakUpdated

@@ -61,8 +61,11 @@ test.describe("session logging on a fresh account", () => {
     await expect(page.locator('text="Session logged!"')).toBeVisible({ timeout: 30000 });
     const elapsedMs = Date.now() - startedAt;
 
-    // 25 for the first session of the day + 10 for completing the lesson.
-    await expect(page.locator('text="+35 XP"')).toBeVisible();
+    // 25 for the first session of the day + 10 for completing the lesson,
+    // and 25 + 25 + 50 from the three awards it unlocks.
+    await expect(page.locator('text="+135 XP"')).toBeVisible();
+    await expect(page.locator('text="Includes 100 XP from awards"')).toBeVisible();
+    await expect(page.locator('text="135 / 400"')).toBeVisible();
 
     // Regression: this took ~10s when each award's progress row was written in
     // its own round trip. It is ~4s against a remote database from a laptop;

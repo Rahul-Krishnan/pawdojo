@@ -18,7 +18,8 @@ function renderCelebration(
   render(
     <SessionCelebration
       xpAwarded={20}
-      totalXpBefore={345}
+      awardXp={0}
+      totalXp={365}
       rating={4}
       currentStreak={3}
       streakUpdated
@@ -46,7 +47,7 @@ describe("SessionCelebration", () => {
   });
 
   it("shows the belt with the XP total after the session", () => {
-    renderCelebration({ xpAwarded: 20, totalXpBefore: 345 });
+    renderCelebration({ xpAwarded: 20, totalXp: 365 });
     expect(screen.getByText("White Belt")).toBeInTheDocument();
     expect(screen.getByText("365 / 400")).toBeInTheDocument();
     // (365 - 0) / (400 - 0)
@@ -54,12 +55,38 @@ describe("SessionCelebration", () => {
   });
 
   it("leaves the belt row out when the dog's XP is unknown", () => {
-    renderCelebration({ totalXpBefore: null });
+    renderCelebration({ totalXp: null });
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
+  it("counts award XP into the figure and says so", async () => {
+    renderCelebration({ xpAwarded: 35, awardXp: 100, totalXp: 135 });
+    expect(await screen.findByText("+135 XP", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText("Includes 100 XP from awards")).toBeInTheDocument();
+    expect(screen.getByText("135 / 400")).toBeInTheDocument();
+  });
+
+  it("does not mention awards when none paid XP", () => {
+    renderCelebration({ awardXp: 0 });
+    expect(screen.queryByText(/from awards/)).not.toBeInTheDocument();
+  });
+
+  it("promotes when award XP is what crosses the belt line", () => {
+    vi.useFakeTimers();
+    try {
+      // 350 before; the session's 20 stays under 400, the award's 50 crosses it.
+      renderCelebration({ xpAwarded: 20, awardXp: 50, totalXp: 420 });
+      expect(screen.getByText("White Belt")).toBeInTheDocument();
+      act(() => void vi.advanceTimersByTime(1600));
+      expect(screen.getByText("Yellow Belt")).toBeInTheDocument();
+      expect(screen.getByText("New belt")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("leaves the XP row out when no XP was awarded", () => {
-    renderCelebration({ xpAwarded: 0 });
+    renderCelebration({ xpAwarded: 0, totalXp: 345 });
     expect(screen.queryByText("XP earned")).not.toBeInTheDocument();
     expect(sounds.playXpEarned).not.toHaveBeenCalled();
   });
@@ -118,7 +145,8 @@ describe("SessionCelebration", () => {
       const view = render(
         <SessionCelebration
           xpAwarded={20}
-          totalXpBefore={345}
+          awardXp={0}
+          totalXp={365}
           rating={4}
           currentStreak={3}
           streakUpdated
@@ -138,7 +166,7 @@ describe("SessionCelebration", () => {
     vi.useFakeTimers();
     try {
       // 395 + 20 = 415 XP crosses level 2 (400 XP), the Yellow Belt.
-      renderCelebration({ xpAwarded: 20, totalXpBefore: 395 });
+      renderCelebration({ xpAwarded: 20, totalXp: 415 });
       expect(screen.getByText("White Belt")).toBeInTheDocument();
       // The old belt fills to its target, not past it.
       expect(screen.getByText("400 / 400")).toBeInTheDocument();

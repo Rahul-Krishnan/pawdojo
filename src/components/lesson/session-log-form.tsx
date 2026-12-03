@@ -49,16 +49,12 @@ export function SessionLogForm({
   skillId,
   isRetake = false,
   xpReward = 10,
-  dogTotalXp = null,
   onClose,
 }: {
   lessonId: string;
   skillId: string;
   isRetake?: boolean;
   xpReward?: number;
-  // The dog's XP when the lesson page loaded; the celebration fills the belt
-  // bar from it.
-  dogTotalXp?: number | null;
   onClose: () => void;
 }) {
   const [rating, setRating] = useState(3);
@@ -72,7 +68,8 @@ export function SessionLogForm({
     achievementsUnlocked: string[];
     currentStreak: number | null;
     streakUpdated: boolean;
-    totalXpBefore: number | null;
+    awardXp: number;
+    totalXp: number | null;
   } | null>(null);
   const [showAchievements, setShowAchievements] = useState(false);
   const router = useRouter();
@@ -119,10 +116,8 @@ export function SessionLogForm({
         achievementsUnlocked: response.achievementsUnlocked ?? [],
         currentStreak: response.currentStreak ?? null,
         streakUpdated: response.streakUpdated ?? false,
-        // Taken from this render, before the log. The action revalidates the
-        // lesson page, so by the time the celebration shows the prop already
-        // includes this session and would count it twice.
-        totalXpBefore: dogTotalXp,
+        awardXp: response.awardXp ?? 0,
+        totalXp: response.totalXp ?? null,
       });
     }
 
@@ -156,7 +151,8 @@ export function SessionLogForm({
     ) : (
       <SessionCelebration
         xpAwarded={result.xpAwarded}
-        totalXpBefore={result.totalXpBefore}
+        awardXp={result.awardXp}
+        totalXp={result.totalXp}
         rating={rating}
         currentStreak={result.currentStreak}
         streakUpdated={result.streakUpdated}

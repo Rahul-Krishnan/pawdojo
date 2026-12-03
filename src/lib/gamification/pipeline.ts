@@ -20,6 +20,11 @@ export type PipelineResult = {
   currentStreak: number | null;
   xpAwarded: number;
   achievementsUnlocked: string[];
+  // XP the unlocked awards added, on top of xpAwarded.
+  awardXp: number;
+  // The dog's XP after the session and its awards. Null when it could not be
+  // read.
+  totalXp: number | null;
 };
 
 export async function runGamificationPipeline(
@@ -43,5 +48,7 @@ export async function runGamificationPipeline(
     currentStreak: streakResult.currentStreak,
     xpAwarded: xpResult.xpAwarded,
     achievementsUnlocked: achievementResult.achievementsUnlocked,
+    awardXp: achievementResult.awardXp,
+    totalXp: achievementResult.totalXp,
   };
 }

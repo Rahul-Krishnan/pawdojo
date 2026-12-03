@@ -169,6 +169,8 @@ export async function logSession(formData: {
     achievementsUnlocked: pipelineResult.achievementsUnlocked,
     streakUpdated: pipelineResult.streakUpdated,
     currentStreak: pipelineResult.currentStreak,
+    awardXp: pipelineResult.awardXp,
+    totalXp: pipelineResult.totalXp,
   };
 }
 
