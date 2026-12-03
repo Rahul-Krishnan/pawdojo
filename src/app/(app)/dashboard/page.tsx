@@ -15,6 +15,7 @@ import {
   effectiveFreezesRemainingFromRow,
 } from "@/lib/gamification/streaks";
 import { FreezeUsedGate } from "@/components/dashboard/freeze-used-gate";
+import { pickNextLesson } from "@/lib/lessons/next-lesson";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -80,67 +81,12 @@ export default async function DashboardPage() {
 
   const skippedLessonIds = await getSkippedLessons(dog.id);
 
-  const ratingsBySkill = new Map<string, { total: number; count: number; lastDate: string }>();
-  for (const session of sessionRatings ?? []) {
-    if (!session.skill_id || !session.rating) continue;
-    const existing = ratingsBySkill.get(session.skill_id);
-    if (existing) {
-      existing.total += session.rating;
-      existing.count += 1;
-    } else {
-      ratingsBySkill.set(session.skill_id, {
-        total: session.rating,
-        count: 1,
-        lastDate: session.logged_at,
-      });
-    }
-  }
-
-  const weakSkills: { skillId: string; avg: number; lastDate: string }[] = [];
-  for (const [skillId, data] of ratingsBySkill) {
-    const avg = data.total / data.count;
-    if (avg <= 3) {
-      weakSkills.push({ skillId, avg, lastDate: data.lastDate });
-    }
-  }
-  weakSkills.sort((a, b) => a.avg - b.avg);
-
-  let reviewLesson = null;
-  for (const weak of weakSkills) {
-    const found = (lessons ?? []).find(
-      (lesson) => lesson.skill_id === weak.skillId && completedLessonIds.has(lesson.id)
-    );
-    if (found) {
-      reviewLesson = found;
-      break;
-    }
-  }
-
-  const nextNewLesson = (lessons ?? []).find(
-    (lesson) => !completedLessonIds.has(lesson.id) && !skippedLessonIds.has(lesson.id)
-  );
-
-  // Skipped lessons aren't permanent: if nothing new remains, resurface the first skipped one.
-  const nextSkippedLesson = !nextNewLesson
-    ? (lessons ?? []).find(
-        (lesson) => !completedLessonIds.has(lesson.id) && skippedLessonIds.has(lesson.id)
-      )
-    : null;
-
-  // Surface a review every third completed lesson, when a weak skill exists.
-  const completedCount = completedLessonIds.size;
-  const showReview = reviewLesson && completedCount > 0 && completedCount % 3 === 0;
-
-  let nextLesson = nextNewLesson ?? nextSkippedLesson ?? null;
-  let isReview = false;
-
-  if (showReview && reviewLesson) {
-    nextLesson = reviewLesson;
-    isReview = true;
-  } else if (!nextNewLesson && !nextSkippedLesson && reviewLesson) {
-    nextLesson = reviewLesson;
-    isReview = true;
-  }
+  const { lesson: nextLesson, isReview } = pickNextLesson({
+    lessons: lessons ?? [],
+    completedLessonIds,
+    skippedLessonIds,
+    sessionRatings: sessionRatings ?? [],
+  });
 
   const unlockedIds = new Set(
     achievements?.filter((a) => a.unlocked_at).map((a) => a.achievement_def_id) ?? []
