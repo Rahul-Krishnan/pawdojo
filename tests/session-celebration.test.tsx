@@ -218,6 +218,36 @@ describe("SessionCelebration", () => {
     expect(button).toHaveFocus();
   });
 
+  // The mascot images are decorative (empty alt), so they are found by file.
+  function shownDog(container: HTMLElement) {
+    return Array.from(container.querySelectorAll("img"))
+      .filter((img) => !img.className.includes("opacity-0"))
+      .map((img) => img.getAttribute("src"));
+  }
+
+  it("dresses the mascot in the dog's belt", () => {
+    // 2,000 XP is level 4, the Orange Belt.
+    renderCelebration({ xpAwarded: 20, totalXp: 2000 });
+    expect(shownDog(document.body)).toEqual(["/images/dog/bow-orange.webp"]);
+  });
+
+  it("swaps the mascot's belt at the promotion", () => {
+    vi.useFakeTimers();
+    try {
+      renderCelebration({ xpAwarded: 20, totalXp: 415 });
+      expect(shownDog(document.body)).toEqual(["/images/dog/bow-white.webp"]);
+      act(() => void vi.advanceTimersByTime(1600));
+      expect(shownDog(document.body)).toEqual(["/images/dog/bow-yellow.webp"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the brand mascot when the belt is unknown", () => {
+    renderCelebration({ totalXp: null });
+    expect(shownDog(document.body)).toEqual(["/images/logo.svg"]);
+  });
+
   it("promotes to the new belt after the old one fills", () => {
     vi.useFakeTimers();
     try {

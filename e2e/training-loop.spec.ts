@@ -104,7 +104,9 @@ async function resetActiveDogForLoop(dogId: string, timezone: string) {
 async function readStreakNumber(page: Page): Promise<number> {
   const streakCard = page.locator("button", { hasText: /days? focus/ });
   await expect(streakCard).toBeVisible();
-  const text = (await streakCard.locator("span").first().innerText()).trim();
+  // The count is the heading-font span. The card's first span is the glow
+  // around the mascot, which has no text.
+  const text = (await streakCard.locator("span.font-heading").first().innerText()).trim();
   return Number.parseInt(text, 10);
 }
 

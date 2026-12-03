@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { animate, motion, useReducedMotion } from "motion/react";
 import { BoneIcon, HeadbandIcon } from "@/components/icons";
+import { BeltDog } from "@/components/shared/belt-dog";
 import { useModal } from "@/components/shared/use-modal";
 import { calculateLevel, getBeltProgress } from "@/lib/gamification/xp";
 import { playSuccess, playXpEarned, playStreak, playLevelUp } from "@/lib/sounds";
@@ -20,6 +21,7 @@ const PROMOTION_AT = BELT_AT + BELT_FILL_DURATION + 0.15;
 // The last piece is ink on the light background and cream on the dark one,
 // where ink would be the background's own colour.
 const CONFETTI_COLORS = ["#EA171D", "#d4a94e", "#036D46", "#e8cc96", null];
+const MASCOT_SIZE = 184;
 const CONFETTI_COUNT = 36;
 
 // Render must stay pure, so the confetti spread comes from a fixed hash of
@@ -187,13 +189,38 @@ export function SessionCelebration({
               style={{ transformOrigin: "50% 90%" }}
               className="relative"
             >
-              <Image
-                src="/images/logo.svg"
-                alt=""
-                width={184}
-                height={184}
-                priority
-              />
+              {before && after ? (
+                // The dog wears the belt it has. On a belt-up both belts are
+                // loaded from the start and cross-fade at the promotion, so
+                // the new one never pops in late.
+                <span className="relative block">
+                  <BeltDog
+                    pose="bow"
+                    level={before.belt.minLevel}
+                    size={MASCOT_SIZE}
+                    glow={false}
+                    className={`transition-opacity duration-300 ${beltUp && promoted ? "opacity-0" : "opacity-100"}`}
+                  />
+                  {beltUp && (
+                    <BeltDog
+                      pose="bow"
+                      level={after.belt.minLevel}
+                      size={MASCOT_SIZE}
+                      glow={false}
+                      className={`absolute inset-0 transition-opacity duration-300 ${promoted ? "opacity-100" : "opacity-0"}`}
+                    />
+                  )}
+                </span>
+              ) : (
+                // No total, so no belt is known: the brand mascot stands in.
+                <Image
+                  src="/images/logo.svg"
+                  alt=""
+                  width={MASCOT_SIZE}
+                  height={MASCOT_SIZE}
+                  priority
+                />
+              )}
             </motion.div>
           </div>
 
