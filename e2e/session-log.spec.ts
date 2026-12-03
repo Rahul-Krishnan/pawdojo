@@ -73,7 +73,7 @@ test.describe("session logging on a fresh account", () => {
     expect(elapsedMs).toBeLessThan(8000);
 
     // First session ever: the focus streak starts at one day.
-    await expect(page.locator('text="Focus extended"')).toBeVisible();
+    await expect(page.locator('text="Focus started"')).toBeVisible();
     await expect(page.locator('text="1 day"')).toBeVisible();
 
     await page.getByRole("button", { name: "Continue" }).click();

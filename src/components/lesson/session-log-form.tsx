@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { logSession } from "@/app/actions/log-session";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
@@ -124,7 +124,14 @@ export function SessionLogForm({
     setLoading(false);
   }
 
+  // Both overlays stay tappable until the route changes, so a second tap must
+  // not navigate, or replay the award sound, a second time.
+  const continued = useRef(false);
+  const leaving = useRef(false);
+
   const goToDashboard = useCallback(() => {
+    if (leaving.current) return;
+    leaving.current = true;
     router.push("/dashboard");
     router.refresh();
   }, [router]);
@@ -134,6 +141,8 @@ export function SessionLogForm({
   // The celebration waits for a tap instead of timing out, so its numbers can
   // be read. Awards, when there are any, follow it.
   const handleContinue = useCallback(() => {
+    if (continued.current) return;
+    continued.current = true;
     if (unlockedCount > 0) {
       setShowAchievements(true);
       playBadgeUnlock();

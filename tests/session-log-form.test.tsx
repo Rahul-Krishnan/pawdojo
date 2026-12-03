@@ -201,6 +201,39 @@ describe("SessionLogForm", () => {
     expect(push).toHaveBeenCalledWith("/dashboard");
   });
 
+  // The overlays stay on screen until the route changes, so a second tap
+  // lands on the same button.
+  it("goes to the dashboard once however many times Continue is tapped", async () => {
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
+    const button = await screen.findByRole("button", { name: "Continue" });
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes to the dashboard once however many times Awesome is tapped", async () => {
+    logSession.mockResolvedValue({
+      success: true,
+      xpAwarded: 10,
+      achievementsUnlocked: ["First Steps"],
+    });
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    const awesome = screen.getByRole("button", { name: "Awesome!" });
+
+    fireEvent.click(awesome);
+    fireEvent.click(awesome);
+
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(playBadgeUnlock).toHaveBeenCalledTimes(1);
+  });
+
   it("gives the button back with a message when the server action throws", async () => {
     logSession.mockRejectedValue(new Error("network down"));
     renderForm();

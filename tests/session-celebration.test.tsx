@@ -97,6 +97,12 @@ describe("SessionCelebration", () => {
     expect(screen.getByText("3 days")).toBeInTheDocument();
   });
 
+  it("says the focus streak started when this session set it to one day", () => {
+    renderCelebration({ currentStreak: 1, streakUpdated: true });
+    expect(screen.getByText("Focus started")).toBeInTheDocument();
+    expect(screen.queryByText("Focus extended")).not.toBeInTheDocument();
+  });
+
   it("says the focus streak was kept on a second session the same day", () => {
     renderCelebration({ currentStreak: 1, streakUpdated: false });
     expect(screen.getByText("Focus kept today")).toBeInTheDocument();

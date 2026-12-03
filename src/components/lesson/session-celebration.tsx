@@ -26,6 +26,13 @@ function spread(index: number, salt: number) {
   return value - Math.floor(value);
 }
 
+// A streak of one that this session set is a first day, or a fresh start
+// after a lapse. Neither is an extension.
+function focusLabel(streakUpdated: boolean, currentStreak: number) {
+  if (!streakUpdated) return "Focus kept today";
+  return currentStreak === 1 ? "Focus started" : "Focus extended";
+}
+
 function headlineNote(rating: number) {
   if (rating <= 2) return "Rough sessions count too. You showed up.";
   if (rating === 3) return "Solid practice. That is how it sticks.";
@@ -283,7 +290,7 @@ export function SessionCelebration({
                   <HeadbandIcon size={20} />
                 </span>
                 <span className="flex-1 text-sm font-semibold text-gray-700 dark:text-gray-200">
-                  {streakUpdated ? "Focus extended" : "Focus kept today"}
+                  {focusLabel(streakUpdated, currentStreak)}
                 </span>
                 <motion.span
                   initial={streakUpdated && !reduceMotion ? { scale: 0.4 } : false}
