@@ -16,8 +16,17 @@ export type SessionData = {
 
 export type PipelineResult = {
   streakUpdated: boolean;
+  // The streak this session leaves the dog on. Null when it could not be read.
+  currentStreak: number | null;
   xpAwarded: number;
   achievementsUnlocked: string[];
+  // XP the unlocked awards added, on top of xpAwarded.
+  awardXp: number;
+  // The dog's XP after the session and its awards. Null when it could not be
+  // read, or when the session's XP did not reach it: the total would then
+  // lack XP that xpAwarded reports, and a belt drawn from the two would be
+  // wrong.
+  totalXp: number | null;
 };
 
 export async function runGamificationPipeline(
@@ -38,7 +47,10 @@ export async function runGamificationPipeline(
 
   return {
     streakUpdated: streakResult.streakUpdated,
+    currentStreak: streakResult.currentStreak,
     xpAwarded: xpResult.xpAwarded,
     achievementsUnlocked: achievementResult.achievementsUnlocked,
+    awardXp: achievementResult.awardXp,
+    totalXp: xpResult.dogXpCredited ? achievementResult.totalXp : null,
   };
 }

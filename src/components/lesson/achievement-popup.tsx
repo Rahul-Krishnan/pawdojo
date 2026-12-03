@@ -1,7 +1,9 @@
 "use client";
 
+import { useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import Image from "next/image";
+import { useModal } from "@/components/shared/use-modal";
 
 export function AchievementPopup({
   achievements,
@@ -10,11 +12,18 @@ export function AchievementPopup({
   achievements: string[];
   onDone: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModal(dialogRef, onDone, achievements.length > 0);
+
   if (achievements.length === 0) return null;
 
   return (
     <AnimatePresence>
       <motion.div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Award earned"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -59,6 +68,7 @@ export function AchievementPopup({
           ))}
 
           <motion.button
+            autoFocus
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.6 }}

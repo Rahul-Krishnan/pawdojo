@@ -122,6 +122,19 @@ describe("handleXPAward orchestration", () => {
     expect(fake.current.rpcCalls.some((c) => c.fn === "increment_user_xp")).toBe(true);
   });
 
+  it("says the dog was not credited when increment_dog_xp fails", async () => {
+    fake.current = makeFakeAdmin({
+      awardSessionXp: { data: 30, error: null },
+      incrementResult: { data: null, error: { message: "increment failed" } },
+    });
+
+    const result = await handleXPAward(baseSession);
+
+    // The ledger still recorded the award; only the dog's total missed it.
+    expect(result.xpAwarded).toBe(30);
+    expect(result.dogXpCredited).toBe(false);
+  });
+
   it("treats an idempotent 0 from award_session_xp as success, not an error", async () => {
     fake.current = makeFakeAdmin({
       awardSessionXp: { data: 0, error: null },

@@ -104,7 +104,9 @@ async function resetActiveDogForLoop(dogId: string, timezone: string) {
 async function readStreakNumber(page: Page): Promise<number> {
   const streakCard = page.locator("button", { hasText: /days? focus/ });
   await expect(streakCard).toBeVisible();
-  const text = (await streakCard.locator("span").first().innerText()).trim();
+  // The count is the heading-font span. The card's first span is the glow
+  // around the mascot, which has no text.
+  const text = (await streakCard.locator("span.font-heading").first().innerText()).trim();
   return Number.parseInt(text, 10);
 }
 
@@ -158,9 +160,11 @@ test.describe("core training loop (RK-9)", () => {
       timeout: 15000,
     });
 
-    // If an achievement was unlocked, the popup appears after the success card.
-    // Dismiss it via its "Awesome!" button so navigation proceeds. This is the
-    // "achievement popup when conditions met" branch; it is optional per-run.
+    // The celebration waits for Continue. If an achievement was unlocked, its
+    // popup follows. Dismiss it via its "Awesome!" button so navigation
+    // proceeds. This is the "achievement popup when conditions met" branch; it
+    // is optional per-run.
+    await page.getByRole("button", { name: "Continue" }).click();
     const awesomeButton = page.locator('button:has-text("Awesome!")');
     if (await awesomeButton.isVisible({ timeout: 2000 }).catch(() => false)) {
       await expect(page.locator('text="Award Earned!"')).toBeVisible();

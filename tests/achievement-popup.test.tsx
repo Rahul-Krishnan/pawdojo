@@ -29,4 +29,31 @@ describe("AchievementPopup", () => {
     fireEvent.click(screen.getByRole("button", { name: "Awesome!" }));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
+
+  it("opens as a dialog with focus on its button", () => {
+    render(<AchievementPopup achievements={["First Steps"]} onDone={vi.fn()} />);
+    expect(screen.getByRole("dialog", { name: "Award earned" })).toHaveAttribute(
+      "aria-modal",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "Awesome!" })).toHaveFocus();
+  });
+
+  it("closes on Escape", () => {
+    const onDone = vi.fn();
+    render(<AchievementPopup achievements={["First Steps"]} onDone={onDone} />);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps Tab on its button and stops the page scrolling while open", () => {
+    const { unmount } = render(
+      <AchievementPopup achievements={["First Steps"]} onDone={vi.fn()} />
+    );
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(fireEvent.keyDown(window, { key: "Tab" })).toBe(false);
+    expect(screen.getByRole("button", { name: "Awesome!" })).toHaveFocus();
+    unmount();
+    expect(document.body.style.overflow).toBe("");
+  });
 });

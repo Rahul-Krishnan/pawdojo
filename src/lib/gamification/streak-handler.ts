@@ -4,7 +4,7 @@ import type { SessionData } from "./pipeline";
 
 export async function handleStreakUpdate(
   data: SessionData
-): Promise<{ streakUpdated: boolean }> {
+): Promise<{ streakUpdated: boolean; currentStreak: number | null }> {
   const admin = createAdminClient();
 
   let { data: streakRow } = await admin
@@ -29,7 +29,7 @@ export async function handleStreakUpdate(
   }
 
   if (!streakRow) {
-    return { streakUpdated: false };
+    return { streakUpdated: false, currentStreak: null };
   }
 
   let storedTimezone = data.timezone;
@@ -59,12 +59,12 @@ export async function handleStreakUpdate(
 
   // No change (same day activity)
   if (events.length === 0) {
-    return { streakUpdated: false };
+    return { streakUpdated: false, currentStreak: newState.currentStreak };
   }
 
   // The streak row and its event log do not read each other, so they are
   // written together.
-  await Promise.all([
+  const [{ error: streakError }] = await Promise.all([
     admin
       .from("dog_streaks")
       .update({
@@ -84,5 +84,12 @@ export async function handleStreakUpdate(
     ),
   ]);
 
-  return { streakUpdated: true };
+  if (streakError) {
+    // The new streak was not saved, so there is no figure to report: the
+    // computed one would disagree with the dashboard.
+    console.error("dog_streaks update failed", streakError);
+    return { streakUpdated: false, currentStreak: null };
+  }
+
+  return { streakUpdated: true, currentStreak: newState.currentStreak };
 }

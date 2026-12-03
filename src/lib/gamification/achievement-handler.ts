@@ -12,7 +12,14 @@ const UNIQUE_VIOLATION = "23505";
 
 export async function handleAchievementCheck(
   data: SessionData
-): Promise<{ achievementsUnlocked: string[] }> {
+): Promise<{
+  achievementsUnlocked: string[];
+  // XP the unlocked awards added to the dog's total.
+  awardXp: number;
+  // The dog's XP once the session and its awards are counted. Null when the
+  // dog row could not be read.
+  totalXp: number | null;
+}> {
   const admin = createAdminClient();
 
   // Every read below is independent, so issue them together. Run one after
@@ -55,8 +62,15 @@ export async function handleAchievementCheck(
     admin.from("skills").select("key").eq("category", "basics"),
   ]);
 
+  // This read runs after the session's XP is awarded (the pipeline orders
+  // it), so it is the dog's total with the session in and the awards not yet.
+  // A second log for the same dog landing between this read and the return is
+  // not counted, so the celebration can show a total short by that log's XP.
+  // The stored total stays right; only that one screen is behind.
+  const totalXpBeforeAwards: number | null = dogRow?.total_xp ?? null;
+
   if (!defs || defs.length === 0) {
-    return { achievementsUnlocked: [] };
+    return { achievementsUnlocked: [], awardXp: 0, totalXp: totalXpBeforeAwards };
   }
 
   const dogStreak = dogStreakRows?.[0];
@@ -130,7 +144,7 @@ export async function handleAchievementCheck(
       // again on every later log. Paying or announcing them now would repeat
       // each time; the next successful log unlocks, pays and announces once.
       console.error("user_achievements upsert failed", progressError);
-      return { achievementsUnlocked: [] };
+      return { achievementsUnlocked: [], awardXp: 0, totalXp: totalXpBeforeAwards };
     }
   }
 
@@ -168,6 +182,7 @@ export async function handleAchievementCheck(
 
   // Check each RPC's error like xp-handler does: a silent failure here would
   // leave the dog/user XP totals behind the recorded transactions.
+  let awardXp = 0;
   if (rewardXp > 0) {
     const [{ error: dogXpError }, { error: userXpError }] = await Promise.all([
       admin.rpc("increment_dog_xp", { dog_id_param: data.dogId, xp_amount: rewardXp }),
@@ -175,11 +190,19 @@ export async function handleAchievementCheck(
     ]);
     if (dogXpError) {
       console.error("increment_dog_xp failed (achievement reward)", dogXpError);
+    } else {
+      // Report only what reached the dog's total, so the figure the
+      // celebration shows matches the dashboard.
+      awardXp = rewardXp;
     }
     if (userXpError) {
       console.error("increment_user_xp failed (achievement reward)", userXpError);
     }
   }
 
-  return { achievementsUnlocked: unlockedDefs.map((def) => def.name) };
+  return {
+    achievementsUnlocked: unlockedDefs.map((def) => def.name),
+    awardXp,
+    totalXp: totalXpBeforeAwards === null ? null : totalXpBeforeAwards + awardXp,
+  };
 }

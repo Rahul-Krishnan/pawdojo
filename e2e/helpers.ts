@@ -38,7 +38,7 @@ export async function readDashboardXp(page: Page): Promise<number> {
   return Number.parseInt(text, 10);
 }
 
-// Submit the session-log form on a lesson page and wait for the success card.
+// Submit the session-log form on a lesson page and wait for the celebration.
 // Returns how long the log took. If awards were earned their popup is
 // dismissed, so the caller always ends up back on the dashboard.
 export async function submitSessionLog(page: Page): Promise<number> {
@@ -49,8 +49,9 @@ export async function submitSessionLog(page: Page): Promise<number> {
     .waitFor({ state: "visible", timeout: 30000 });
   const elapsedMs = Date.now() - startedAt;
 
-  // With awards the popup opens ~1.2s after the success card and the form
-  // waits for "Awesome!"; without them it redirects by itself after 2.5s.
+  // The celebration waits for Continue. With awards their popup follows and
+  // waits for "Awesome!"; without them Continue goes to the dashboard.
+  await page.getByRole("button", { name: "Continue" }).click();
   const awesome = page.locator('button:has-text("Awesome!")');
   await Promise.race([
     awesome.waitFor({ state: "visible", timeout: 20000 }).catch(() => {}),

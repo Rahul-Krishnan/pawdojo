@@ -61,14 +61,22 @@ test.describe("session logging on a fresh account", () => {
     await expect(page.locator('text="Session logged!"')).toBeVisible({ timeout: 30000 });
     const elapsedMs = Date.now() - startedAt;
 
-    // 25 for the first session of the day + 10 for completing the lesson.
-    await expect(page.locator('text="+35 XP"')).toBeVisible();
+    // 25 for the first session of the day + 10 for completing the lesson,
+    // and 25 + 25 + 50 from the three awards it unlocks.
+    await expect(page.locator('text="+135 XP"')).toBeVisible();
+    await expect(page.locator('text="Includes 100 XP from awards"')).toBeVisible();
+    await expect(page.locator('text="135 / 400"')).toBeVisible();
 
     // Regression: this took ~10s when each award's progress row was written in
     // its own round trip. It is ~4s against a remote database from a laptop;
     // the budget leaves room for a slow network without hiding a regression.
     expect(elapsedMs).toBeLessThan(8000);
 
+    // First session ever: the focus streak starts at one day.
+    await expect(page.locator('text="Focus started"')).toBeVisible();
+    await expect(page.locator('text="1 day"')).toBeVisible();
+
+    await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.locator('text="Award Earned!"')).toBeVisible({ timeout: 5000 });
     for (const award of ["First Steps", "Real Training", "Nailed It"]) {
       await expect(page.locator("h3", { hasText: award }).or(page.locator(`text="${award}"`)).first()).toBeVisible();
