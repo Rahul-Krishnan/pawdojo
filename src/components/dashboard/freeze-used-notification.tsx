@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { motion } from "motion/react";
+import { BeltDog } from "@/components/shared/belt-dog";
 
 // Shown once after one or more streak saves were consumed to cover a missed
 // day, so the drop in "Saves Remaining" is explained rather than silent.
@@ -9,10 +9,12 @@ import { motion } from "motion/react";
 export function FreezeUsedNotification({
   count,
   freezeRemaining,
+  currentLevel,
   onClose,
 }: {
   count: number;
   freezeRemaining: number;
+  currentLevel: number;
   onClose: () => void;
 }) {
   const saveWord = count === 1 ? "save" : "saves";
@@ -35,13 +37,7 @@ export function FreezeUsedNotification({
           onClick={(event) => event.stopPropagation()}
         >
           <div className="flex items-center justify-center mb-5">
-            <Image
-              src="/images/focus.svg"
-              alt=""
-              width={96}
-              height={96}
-              className="dark:brightness-90"
-            />
+            <BeltDog pose="sit" level={currentLevel} size={96} className="dark:brightness-90" />
           </div>
 
           <p className="text-xs font-semibold uppercase tracking-widest text-primary-600 dark:text-primary-400">

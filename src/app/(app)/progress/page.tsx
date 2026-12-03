@@ -142,6 +142,7 @@ export default async function ProgressPage() {
           currentStreak={currentStreak}
           longestStreak={dogStreak?.longest_streak ?? 0}
           freezeAvailable={freezeAvailable}
+          currentLevel={activeDog?.current_level ?? 1}
         />
         <BeltStatCard
           currentLevel={activeDog?.current_level ?? 1}

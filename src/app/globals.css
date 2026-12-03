@@ -93,3 +93,30 @@
     font-weight: 600;
   }
 }
+
+/* Glow behind the belt-coloured mascot (BeltDog). --belt is the belt's hex. */
+.belt-glow {
+  /* Block-level, like the image it wraps, so it adds no line-box gap. */
+  display: flex;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--belt) 60%, transparent) 0%,
+    color-mix(in srgb, var(--belt) 33%, transparent) 45%,
+    transparent 72%
+  );
+}
+
+/* A white glow vanishes on the cream cards, so in light mode the white belt
+   glows a light silver grey. On dark cards the plain white glow is right. */
+.belt-glow[data-belt="white"] {
+  --belt: #b6bcc6 !important;
+}
+.dark .belt-glow[data-belt="white"] {
+  --belt: #ffffff !important;
+}
+
+/* The black belt's charcoal reads as mid grey once it is a translucent glow,
+   so it glows pure black, in dark mode too. */
+.belt-glow[data-belt="black"] {
+  --belt: #000000 !important;
+}

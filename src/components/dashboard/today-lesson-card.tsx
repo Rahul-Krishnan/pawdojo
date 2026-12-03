@@ -1,18 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { motion } from "motion/react";
 import { playTap } from "@/lib/sounds";
+import { BeltDog } from "@/components/shared/belt-dog";
 
 export function TodayLessonCard({
   lessonId,
   title,
   skillName,
+  currentLevel,
 }: {
   lessonId: string;
   title: string;
   skillName: string;
+  currentLevel: number;
 }) {
   return (
     <motion.div
@@ -32,7 +34,7 @@ export function TodayLessonCard({
             </p>
             <h2 className="mt-2 text-lg font-bold">{title}</h2>
           </div>
-          <Image src="/images/logo.svg" alt="" width={48} height={48} className="opacity-30" />
+          <BeltDog pose="bow" level={currentLevel} size={48} glow={false} className="opacity-30" />
         </div>
         <p className="mt-4 text-sm font-semibold text-primary-200">
           Start Training →

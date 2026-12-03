@@ -10,7 +10,11 @@ export default defineConfig({
   workers: 1,
   timeout: 30000,
   use: {
-    baseURL: "http://localhost:3000",
+    // E2E_BASE_URL points the suite at a dev server on another port, for when
+    // 3000 is already serving a different checkout. That server must use the
+    // same Supabase project as this checkout's env files: the specs seed and
+    // restore through those, and e2e/target-guard.ts only checks those.
+    baseURL: process.env.E2E_BASE_URL || "http://localhost:3000",
     viewport: { width: 390, height: 844 },
     screenshot: "only-on-failure",
   },
