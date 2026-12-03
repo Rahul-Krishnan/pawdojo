@@ -168,6 +168,56 @@ describe("SessionCelebration", () => {
     }
   });
 
+  it("skips to the new belt on a tap that comes before it, and leaves on the next", () => {
+    vi.useFakeTimers();
+    try {
+      const { onContinue } = renderCelebration({ xpAwarded: 20, totalXp: 415 });
+      const button = screen.getByRole("button", { name: "Continue" });
+
+      act(() => void vi.advanceTimersByTime(500));
+      fireEvent.click(button);
+      expect(onContinue).not.toHaveBeenCalled();
+      expect(screen.getByText("Yellow Belt")).toBeInTheDocument();
+      expect(screen.getByText("New belt")).toBeInTheDocument();
+      expect(sounds.playLevelUp).toHaveBeenCalledTimes(1);
+
+      // The timer that would have promoted does not play the sound again.
+      act(() => void vi.advanceTimersByTime(2000));
+      expect(sounds.playLevelUp).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(button);
+      expect(onContinue).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips to the new belt on an early Escape too", () => {
+    const { onContinue } = renderCelebration({ xpAwarded: 20, totalXp: 415 });
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onContinue).not.toHaveBeenCalled();
+    expect(screen.getByText("New belt")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps Tab on its own button, off the page behind", () => {
+    render(<button type="button">Behind</button>);
+    renderCelebration();
+    const button = screen.getByRole("button", { name: "Continue" });
+    expect(button).toHaveFocus();
+
+    const tab = fireEvent.keyDown(window, { key: "Tab" });
+    // The press is cancelled, so the browser does not move focus on.
+    expect(tab).toBe(false);
+    expect(button).toHaveFocus();
+    expect(fireEvent.keyDown(window, { key: "Tab", shiftKey: true })).toBe(false);
+
+    screen.getByRole("button", { name: "Behind" }).focus();
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(button).toHaveFocus();
+  });
+
   it("promotes to the new belt after the old one fills", () => {
     vi.useFakeTimers();
     try {

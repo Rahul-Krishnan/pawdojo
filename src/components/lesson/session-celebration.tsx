@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { animate, motion, useReducedMotion } from "motion/react";
 import { BoneIcon, HeadbandIcon } from "@/components/icons";
+import { useModal } from "@/components/shared/use-modal";
 import { calculateLevel, getBeltProgress } from "@/lib/gamification/xp";
 import { playSuccess, playXpEarned, playStreak, playLevelUp } from "@/lib/sounds";
 
@@ -80,7 +81,33 @@ export function SessionCelebration({
 
   const [shownXp, setShownXp] = useState(reduceMotion ? earnedXp : 0);
   // On a belt-up the bar first fills the old belt, then swaps to the new one.
-  const [promoted, setPromoted] = useState(reduceMotion);
+  const [promoted, setPromoted] = useState(Boolean(reduceMotion));
+  const promotedRef = useRef(Boolean(reduceMotion));
+  const levelUpPlayed = useRef(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Shows the new belt and plays its sound, once, whether the timer or an
+  // early tap gets here first.
+  const promote = useCallback(() => {
+    promotedRef.current = true;
+    setPromoted(true);
+    if (!levelUpPlayed.current) {
+      levelUpPlayed.current = true;
+      playLevelUp();
+    }
+  }, []);
+
+  // A tap before the new belt has appeared skips ahead to it, so a quick
+  // Continue never leaves without showing the promotion. The next tap leaves.
+  const handleContinue = useCallback(() => {
+    if (beltUp && !promotedRef.current) {
+      promote();
+      return;
+    }
+    onContinue();
+  }, [beltUp, promote, onContinue]);
+
+  useModal(dialogRef, handleContinue);
 
   useEffect(() => {
     if (reduceMotion || earnedXp <= 0) return;
@@ -103,28 +130,10 @@ export function SessionCelebration({
       timers.push(setTimeout(playStreak, FOCUS_AT * 1000));
     }
     if (beltUp) {
-      timers.push(
-        setTimeout(() => {
-          setPromoted(true);
-          playLevelUp();
-        }, PROMOTION_AT * 1000)
-      );
+      timers.push(setTimeout(promote, PROMOTION_AT * 1000));
     }
     return () => timers.forEach(clearTimeout);
-  }, [earnedXp, streakUpdated, beltUp]);
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onContinue();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onContinue]);
+  }, [earnedXp, streakUpdated, beltUp, promote]);
 
   const shownBelt = beltUp && !promoted ? before : after;
   const barFrom = beltUp && promoted ? 0 : before?.progressPercent ?? 0;
@@ -141,6 +150,7 @@ export function SessionCelebration({
 
   return (
     <motion.div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -310,7 +320,7 @@ export function SessionCelebration({
         <motion.button
           type="button"
           autoFocus
-          onClick={onContinue}
+          onClick={handleContinue}
           whileTap={{ scale: 0.97 }}
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
