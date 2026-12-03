@@ -13,11 +13,15 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, refresh, back: vi.fn() }),
 }));
 
+const playBadgeUnlock = vi.fn();
+
 vi.mock("@/lib/sounds", () => ({
   playTap: vi.fn(),
   playSuccess: vi.fn(),
   playXpEarned: vi.fn(),
-  playBadgeUnlock: vi.fn(),
+  playStreak: vi.fn(),
+  playLevelUp: vi.fn(),
+  playBadgeUnlock: () => playBadgeUnlock(),
 }));
 
 import { SessionLogForm } from "@/components/lesson/session-log-form";
@@ -117,35 +121,85 @@ describe("SessionLogForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
 
     await waitFor(() => expect(screen.getByText("Session logged!")).toBeInTheDocument());
-    expect(screen.getByText("+25 XP")).toBeInTheDocument();
+    // The XP counts up, so the final figure arrives a moment later.
+    expect(await screen.findByText("+25 XP", {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
-  it("shows the achievement popup when achievements are unlocked", async () => {
+  it("fills the belt bar from the dog's XP and reports the focus streak", async () => {
+    logSession.mockResolvedValue({
+      success: true,
+      xpAwarded: 20,
+      achievementsUnlocked: [],
+      currentStreak: 4,
+      streakUpdated: true,
+    });
+    renderForm({ dogTotalXp: 345 });
+    fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
+
+    expect(await screen.findByText("365 / 400")).toBeInTheDocument();
+    expect(screen.getByText("Focus extended")).toBeInTheDocument();
+    expect(screen.getByText("4 days")).toBeInTheDocument();
+  });
+
+  // Regression: the action revalidates the lesson page, which hands the form
+  // the dog's XP with this session already in it. Adding the award to that
+  // counted the session twice (335 showed as 370, and worse with awards).
+  it("keeps the belt total when the page refreshes the dog's XP after the log", async () => {
+    logSession.mockResolvedValue({ success: true, xpAwarded: 20, achievementsUnlocked: [] });
+    const props = { lessonId: "lesson-1", skillId: "skill-1", xpReward: 10, onClose: vi.fn() };
+    const { rerender } = render(<SessionLogForm {...props} dogTotalXp={345} />);
+    fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
+    expect(await screen.findByText("365 / 400")).toBeInTheDocument();
+
+    rerender(<SessionLogForm {...props} dogTotalXp={365} />);
+    expect(screen.getByText("365 / 400")).toBeInTheDocument();
+  });
+
+  it("stays on the celebration until Continue, then goes to the dashboard", async () => {
+    vi.useFakeTimers();
+    try {
+      renderForm();
+      fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByText("Session logged!")).toBeInTheDocument();
+
+      // It used to leave by itself after 2.5s, before the numbers could be read.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10000);
+      });
+      expect(push).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      expect(push).toHaveBeenCalledWith("/dashboard");
+      expect(refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the awards after Continue, then goes to the dashboard", async () => {
     logSession.mockResolvedValue({
       success: true,
       xpAwarded: 10,
       achievementsUnlocked: ["First Steps"],
     });
-    // Use fake timers so the ~1.2s reveal delay is deterministic instead of a
-    // real wall-clock wait (which is flaky on a loaded CI box).
-    vi.useFakeTimers();
-    try {
-      renderForm();
-      fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
 
-      // Flush the awaited logSession resolution before the popup timer fires.
-      await vi.advanceTimersByTimeAsync(0);
-      expect(screen.queryByText("Award Earned!")).not.toBeInTheDocument();
+    await screen.findByText("Session logged!");
+    expect(screen.queryByText("Award Earned!")).not.toBeInTheDocument();
 
-      // The component reveals the popup 1.2s after a successful submit.
-      await vi.advanceTimersByTimeAsync(1200);
-      expect(screen.getByText("Award Earned!")).toBeInTheDocument();
-      expect(screen.getByText("First Steps")).toBeInTheDocument();
-      // With achievements unlocked it should NOT auto-navigate to the dashboard.
-      expect(push).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("Award Earned!")).toBeInTheDocument();
+    expect(screen.getByText("First Steps")).toBeInTheDocument();
+    expect(playBadgeUnlock).toHaveBeenCalledTimes(1);
+    // With awards to show it should not go to the dashboard yet.
+    expect(push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Awesome!" }));
+    expect(push).toHaveBeenCalledWith("/dashboard");
   });
 
   it("gives the button back with a message when the server action throws", async () => {

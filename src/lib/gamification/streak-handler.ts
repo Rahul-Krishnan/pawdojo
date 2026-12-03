@@ -4,7 +4,7 @@ import type { SessionData } from "./pipeline";
 
 export async function handleStreakUpdate(
   data: SessionData
-): Promise<{ streakUpdated: boolean }> {
+): Promise<{ streakUpdated: boolean; currentStreak: number | null }> {
   const admin = createAdminClient();
 
   let { data: streakRow } = await admin
@@ -29,7 +29,7 @@ export async function handleStreakUpdate(
   }
 
   if (!streakRow) {
-    return { streakUpdated: false };
+    return { streakUpdated: false, currentStreak: null };
   }
 
   let storedTimezone = data.timezone;
@@ -59,7 +59,7 @@ export async function handleStreakUpdate(
 
   // No change (same day activity)
   if (events.length === 0) {
-    return { streakUpdated: false };
+    return { streakUpdated: false, currentStreak: newState.currentStreak };
   }
 
   // The streak row and its event log do not read each other, so they are
@@ -84,5 +84,5 @@ export async function handleStreakUpdate(
     ),
   ]);
 
-  return { streakUpdated: true };
+  return { streakUpdated: true, currentStreak: newState.currentStreak };
 }

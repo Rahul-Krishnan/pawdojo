@@ -24,6 +24,7 @@ export function LessonContent({
   title,
   contentMd,
   xpReward,
+  dogTotalXp = null,
   isCompleted,
   sessions = [],
 }: {
@@ -33,6 +34,7 @@ export function LessonContent({
   title: string;
   contentMd: string;
   xpReward: number;
+  dogTotalXp?: number | null;
   isCompleted: boolean;
   sessions?: SessionRecord[];
 }) {
@@ -143,6 +145,7 @@ export function LessonContent({
           skillId={skillId}
           isRetake={isCompleted}
           xpReward={xpReward}
+          dogTotalXp={dogTotalXp}
           onClose={() => router.back()}
         />
       </div>

@@ -158,9 +158,11 @@ test.describe("core training loop (RK-9)", () => {
       timeout: 15000,
     });
 
-    // If an achievement was unlocked, the popup appears after the success card.
-    // Dismiss it via its "Awesome!" button so navigation proceeds. This is the
-    // "achievement popup when conditions met" branch; it is optional per-run.
+    // The celebration waits for Continue. If an achievement was unlocked, its
+    // popup follows. Dismiss it via its "Awesome!" button so navigation
+    // proceeds. This is the "achievement popup when conditions met" branch; it
+    // is optional per-run.
+    await page.getByRole("button", { name: "Continue" }).click();
     const awesomeButton = page.locator('button:has-text("Awesome!")');
     if (await awesomeButton.isVisible({ timeout: 2000 }).catch(() => false)) {
       await expect(page.locator('text="Award Earned!"')).toBeVisible();

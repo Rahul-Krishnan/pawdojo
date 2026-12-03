@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { logSession } from "@/app/actions/log-session";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "motion/react";
-import { StarIcon, CheckIcon } from "@/components/icons";
-import { playTap, playSuccess, playXpEarned, playBadgeUnlock } from "@/lib/sounds";
+import { motion } from "motion/react";
+import { StarIcon } from "@/components/icons";
+import { playTap, playBadgeUnlock } from "@/lib/sounds";
 import { AchievementPopup } from "./achievement-popup";
+import { SessionCelebration } from "./session-celebration";
 
 const ratingLabels = ["Rough", "Tricky", "OK", "Good", "Nailed it"];
 const ratingColors = [
@@ -48,12 +49,16 @@ export function SessionLogForm({
   skillId,
   isRetake = false,
   xpReward = 10,
+  dogTotalXp = null,
   onClose,
 }: {
   lessonId: string;
   skillId: string;
   isRetake?: boolean;
   xpReward?: number;
+  // The dog's XP when the lesson page loaded; the celebration fills the belt
+  // bar from it.
+  dogTotalXp?: number | null;
   onClose: () => void;
 }) {
   const [rating, setRating] = useState(3);
@@ -65,6 +70,9 @@ export function SessionLogForm({
   const [result, setResult] = useState<{
     xpAwarded: number;
     achievementsUnlocked: string[];
+    currentStreak: number | null;
+    streakUpdated: boolean;
+    totalXpBefore: number | null;
   } | null>(null);
   const [showAchievements, setShowAchievements] = useState(false);
   const router = useRouter();
@@ -106,79 +114,54 @@ export function SessionLogForm({
     }
 
     if (response.success) {
-      playSuccess();
-      if (response.xpAwarded && response.xpAwarded > 0) {
-        setTimeout(() => playXpEarned(), 400);
-      }
-      const unlocked = response.achievementsUnlocked ?? [];
-      if (unlocked.length > 0) {
-        setTimeout(() => playBadgeUnlock(), 800);
-      }
       setResult({
         xpAwarded: response.xpAwarded ?? 0,
-        achievementsUnlocked: unlocked,
+        achievementsUnlocked: response.achievementsUnlocked ?? [],
+        currentStreak: response.currentStreak ?? null,
+        streakUpdated: response.streakUpdated ?? false,
+        // Taken from this render, before the log. The action revalidates the
+        // lesson page, so by the time the celebration shows the prop already
+        // includes this session and would count it twice.
+        totalXpBefore: dogTotalXp,
       });
-      if (unlocked.length > 0) {
-        setTimeout(() => setShowAchievements(true), 1200);
-      } else {
-        setTimeout(() => {
-          router.push("/dashboard");
-          router.refresh();
-        }, 2500);
-      }
     }
 
     setLoading(false);
   }
 
-  function handleAchievementsDone() {
-    setShowAchievements(false);
+  const goToDashboard = useCallback(() => {
     router.push("/dashboard");
     router.refresh();
-  }
+  }, [router]);
+
+  const unlockedCount = result?.achievementsUnlocked.length ?? 0;
+
+  // The celebration waits for a tap instead of timing out, so its numbers can
+  // be read. Awards, when there are any, follow it.
+  const handleContinue = useCallback(() => {
+    if (unlockedCount > 0) {
+      setShowAchievements(true);
+      playBadgeUnlock();
+    } else {
+      goToDashboard();
+    }
+  }, [unlockedCount, goToDashboard]);
 
   if (result) {
-    return (
-      <>
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ type: "spring", stiffness: 300, damping: 20 }}
-          className="rounded-2xl bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/30 dark:to-primary-800/20 p-8 text-center border border-primary-200/50 dark:border-primary-700/30"
-        >
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.15, type: "spring", stiffness: 400, damping: 15 }}
-          >
-            <CheckIcon size={48} className="mx-auto text-success-600 dark:text-success-400" />
-          </motion.div>
-          <motion.p
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="mt-3 text-xl font-bold font-heading text-gray-900 dark:text-gray-50"
-          >
-            Session logged!
-          </motion.p>
-          {result.xpAwarded > 0 && (
-            <motion.p
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.45 }}
-              className="mt-2 text-lg font-semibold text-xp"
-            >
-              +{result.xpAwarded} XP
-            </motion.p>
-          )}
-        </motion.div>
-        {showAchievements && (
-          <AchievementPopup
-            achievements={result.achievementsUnlocked}
-            onDone={handleAchievementsDone}
-          />
-        )}
-      </>
+    return showAchievements ? (
+      <AchievementPopup
+        achievements={result.achievementsUnlocked}
+        onDone={goToDashboard}
+      />
+    ) : (
+      <SessionCelebration
+        xpAwarded={result.xpAwarded}
+        totalXpBefore={result.totalXpBefore}
+        rating={rating}
+        currentStreak={result.currentStreak}
+        streakUpdated={result.streakUpdated}
+        onContinue={handleContinue}
+      />
     );
   }
 

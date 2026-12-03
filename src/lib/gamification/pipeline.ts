@@ -16,6 +16,8 @@ export type SessionData = {
 
 export type PipelineResult = {
   streakUpdated: boolean;
+  // The streak this session leaves the dog on. Null when it could not be read.
+  currentStreak: number | null;
   xpAwarded: number;
   achievementsUnlocked: string[];
 };
@@ -38,6 +40,7 @@ export async function runGamificationPipeline(
 
   return {
     streakUpdated: streakResult.streakUpdated,
+    currentStreak: streakResult.currentStreak,
     xpAwarded: xpResult.xpAwarded,
     achievementsUnlocked: achievementResult.achievementsUnlocked,
   };

@@ -59,9 +59,17 @@ export default async function LessonPage({
     sessionsQuery.eq("user_id", user.id);
   }
 
-  const [{ data: completion }, { data: sessions }] = await Promise.all([
+  // The dog's XP before the session, so the celebration can fill the belt bar
+  // from where it stood. Read here rather than on the log path, which is kept
+  // to as few round trips as it can be.
+  const dogXpQuery = activeDogId
+    ? supabase.from("dogs").select("total_xp").eq("id", activeDogId).maybeSingle()
+    : Promise.resolve({ data: null });
+
+  const [{ data: completion }, { data: sessions }, { data: dogXp }] = await Promise.all([
     completionQuery.limit(1),
     sessionsQuery,
+    dogXpQuery,
   ]);
 
   const isCompleted = completion && completion.length > 0;
@@ -75,6 +83,7 @@ export default async function LessonPage({
         title={lesson.title}
         contentMd={lesson.content_md}
         xpReward={lesson.xp_reward}
+        dogTotalXp={dogXp?.total_xp ?? null}
         isCompleted={isCompleted ?? false}
         sessions={(sessions ?? []).map((session) => ({
           id: session.id,

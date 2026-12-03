@@ -69,6 +69,11 @@ test.describe("session logging on a fresh account", () => {
     // the budget leaves room for a slow network without hiding a regression.
     expect(elapsedMs).toBeLessThan(8000);
 
+    // First session ever: the focus streak starts at one day.
+    await expect(page.locator('text="Focus extended"')).toBeVisible();
+    await expect(page.locator('text="1 day"')).toBeVisible();
+
+    await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.locator('text="Award Earned!"')).toBeVisible({ timeout: 5000 });
     for (const award of ["First Steps", "Real Training", "Nailed It"]) {
       await expect(page.locator("h3", { hasText: award }).or(page.locator(`text="${award}"`)).first()).toBeVisible();

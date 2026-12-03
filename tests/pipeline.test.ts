@@ -44,7 +44,7 @@ beforeEach(() => {
 
 describe("runGamificationPipeline", () => {
   it("maps each handler's result onto the combined PipelineResult", async () => {
-    handleStreakUpdate.mockResolvedValue({ streakUpdated: true });
+    handleStreakUpdate.mockResolvedValue({ streakUpdated: true, currentStreak: 4 });
     handleXPAward.mockResolvedValue({ xpAwarded: 35 });
     handleAchievementCheck.mockResolvedValue({
       achievementsUnlocked: ["First Steps", "Hot Streak"],
@@ -54,6 +54,7 @@ describe("runGamificationPipeline", () => {
 
     expect(result).toEqual({
       streakUpdated: true,
+      currentStreak: 4,
       xpAwarded: 35,
       achievementsUnlocked: ["First Steps", "Hot Streak"],
     });

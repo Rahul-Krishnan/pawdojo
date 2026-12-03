@@ -149,6 +149,8 @@ describe("handleStreakUpdate", () => {
     const result = await handleStreakUpdate(session);
 
     expect(result.streakUpdated).toBe(false);
+    // The celebration still shows the streak the dog is on.
+    expect(result.currentStreak).toBe(3);
     expect(
       fake.current.writes.some(
         (w) => w.table === "dog_streaks" && w.op === "update"
@@ -174,6 +176,7 @@ describe("handleStreakUpdate", () => {
     const result = await handleStreakUpdate(session);
 
     expect(result.streakUpdated).toBe(true);
+    expect(result.currentStreak).toBe(5);
     const update = fake.current.writes.find(
       (w) => w.table === "dog_streaks" && w.op === "update"
     );
