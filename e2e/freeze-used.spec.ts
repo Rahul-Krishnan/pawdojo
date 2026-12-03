@@ -1,6 +1,7 @@
 import { test, expect } from "playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { TEST_EMAIL, TEST_PASSWORD } from "./helpers";
+import { getBelt } from "../src/lib/gamification/xp";
 
 // RK-12: the "Streak save used" notification. Seeds a missed-day-with-save
 // state plus a freeze_used streak_event, advances the per-user localStorage
@@ -22,6 +23,7 @@ let admin: SupabaseClient;
 let userId: string;
 let dogId: string;
 let timezone: string;
+let dogLevel: number;
 let originalRow: StreakRow | null = null;
 let seededEventId: number | null = null;
 
@@ -51,12 +53,13 @@ test.beforeAll(async () => {
     .single();
   const { data: dogs } = await admin
     .from("dogs")
-    .select("id")
+    .select("id, current_level")
     .eq("user_id", userId)
     .order("created_at");
   if (!dogs || dogs.length === 0) throw new Error("Test user has no dogs");
   dogId = (profile?.active_dog_id as string) ?? (dogs[0].id as string);
   timezone = (profile?.timezone as string) ?? "UTC";
+  dogLevel = (dogs.find((d) => d.id === dogId)?.current_level as number) ?? 1;
 
   const { data: existing } = await admin
     .from("dog_streaks")
@@ -137,6 +140,12 @@ test.describe('"Streak save used" notification (RK-12)', () => {
     const dialog = page.locator("div").filter({ hasText: "Streak save used" }).last();
     await expect(dialog.getByText("1 save remaining")).toBeVisible();
     await expect(page.getByRole("button", { name: "Got it" })).toBeVisible();
+    // The notification's mascot wears the active dog's belt; the level reaches
+    // it through FreezeUsedGate.
+    await expect(dialog.locator("img")).toHaveAttribute(
+      "src",
+      new RegExp(`/images/dog/sit-${getBelt(dogLevel).slug}\\.webp(\\?|$)`)
+    );
 
     await page.screenshot({
       path: "e2e/screenshots/freeze-used-notification.png",

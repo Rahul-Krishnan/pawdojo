@@ -66,21 +66,27 @@ export function xpForLevel(level: number): number {
 
 export type Belt = {
   name: string;
+  // Stable key for anything named after the belt, such as the mascot images
+  // in public/images/dog. Never derived from the display name.
+  slug: string;
+  // The belt as painted on the mascot and glowing behind it. Brighter than the
+  // chip classes below, because on the mascot it has to read at 40px.
+  hex: string;
   color: string;
   textColor: string;
   minLevel: number;
 };
 
 const BELTS: Belt[] = [
-  { name: "White Belt",  color: "bg-gray-100",    textColor: "text-gray-500",    minLevel: 0 },
-  { name: "Yellow Belt", color: "bg-yellow-300",  textColor: "text-yellow-800",  minLevel: 2 },
-  { name: "Orange Belt", color: "bg-orange-400",  textColor: "text-orange-900",  minLevel: 4 },
-  { name: "Green Belt",  color: "bg-green-500",   textColor: "text-green-950",   minLevel: 6 },
-  { name: "Blue Belt",   color: "bg-blue-500",    textColor: "text-blue-950",    minLevel: 8 },
-  { name: "Purple Belt", color: "bg-purple-500",  textColor: "text-purple-950",  minLevel: 10 },
-  { name: "Brown Belt",  color: "bg-amber-700",   textColor: "text-amber-100",   minLevel: 13 },
-  { name: "Red Belt",    color: "bg-red-600",     textColor: "text-red-100",     minLevel: 16 },
-  { name: "Black Belt",  color: "bg-gray-900",    textColor: "text-gray-100",    minLevel: 20 },
+  { name: "White Belt",   slug: "white",  hex: "#ffffff", color: "bg-gray-100",    textColor: "text-gray-500",    minLevel: 0 },
+  { name: "Yellow Belt",  slug: "yellow", hex: "#ffc400", color: "bg-yellow-300",  textColor: "text-yellow-800",  minLevel: 2 },
+  { name: "Orange Belt",  slug: "orange", hex: "#ff7a00", color: "bg-orange-400",  textColor: "text-orange-900",  minLevel: 4 },
+  { name: "Green Belt",   slug: "green",  hex: "#12b84a", color: "bg-green-500",   textColor: "text-green-950",   minLevel: 6 },
+  { name: "Blue Belt",    slug: "blue",   hex: "#1f7aff", color: "bg-blue-500",    textColor: "text-blue-950",    minLevel: 8 },
+  { name: "Purple Belt",  slug: "purple", hex: "#9b3dff", color: "bg-purple-500",  textColor: "text-purple-950",  minLevel: 10 },
+  { name: "Brown Belt",   slug: "brown",  hex: "#8a4b12", color: "bg-amber-700",   textColor: "text-amber-100",   minLevel: 13 },
+  { name: "Red Belt",     slug: "red",    hex: "#e8181e", color: "bg-red-600",     textColor: "text-red-100",     minLevel: 16 },
+  { name: "Black Belt",   slug: "black",  hex: "#2b2f36", color: "bg-gray-900",    textColor: "text-gray-100",    minLevel: 20 },
 ];
 
 export function getBelt(level: number): Belt {

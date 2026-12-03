@@ -41,10 +41,12 @@ export function FreezeUsedGate({
   userId,
   freezeUsedTotal,
   freezeRemaining,
+  currentLevel,
 }: {
   userId: string;
   freezeUsedTotal: number;
   freezeRemaining: number;
+  currentLevel: number;
 }) {
   const [show, setShow] = useState(false);
   const [count, setCount] = useState(0);
@@ -75,6 +77,7 @@ export function FreezeUsedGate({
         <FreezeUsedNotification
           count={count}
           freezeRemaining={freezeRemaining}
+          currentLevel={currentLevel}
           onClose={() => setShow(false)}
         />
       )}

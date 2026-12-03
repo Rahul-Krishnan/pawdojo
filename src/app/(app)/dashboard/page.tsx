@@ -5,6 +5,7 @@ import { StreakDisplay } from "@/components/dashboard/streak-display";
 import { XpDisplay } from "@/components/dashboard/xp-display";
 import { TodayLessonCard } from "@/components/dashboard/today-lesson-card";
 import Image from "next/image";
+import { BeltDog } from "@/components/shared/belt-dog";
 import { CheckIcon, LockIcon, StarIcon } from "@/components/icons";
 import { RecentSessions } from "@/components/dashboard/recent-sessions";
 import { DogSwitcher } from "@/components/dashboard/dog-switcher";
@@ -47,6 +48,7 @@ export default async function DashboardPage() {
 
   const activeDogId = profile?.active_dog_id ?? allDogs[0].id;
   const dog = allDogs.find((d) => d.id === activeDogId) ?? allDogs[0];
+  const currentLevel = dog.current_level ?? 1;
 
   const [{ data: completions }, { data: sessionRatings }, { data: recentSessions }, { data: dogStreakRows }, { count: freezeUsedCount }] = await Promise.all([
     supabase.from("lesson_completions").select("lesson_id").eq("dog_id", dog.id),
@@ -105,7 +107,7 @@ export default async function DashboardPage() {
           />
         </div>
         <Link href="/profile">
-          <Image src="/images/logo.svg" alt="Paw Dojo" width={56} height={56} />
+          <BeltDog pose="bow" level={currentLevel} size={56} alt="Paw Dojo" />
         </Link>
       </header>
 
@@ -114,10 +116,11 @@ export default async function DashboardPage() {
           currentStreak={currentStreak}
           longestStreak={dogStreak?.longest_streak ?? 0}
           freezeAvailable={freezeAvailable}
+          currentLevel={currentLevel}
         />
         <XpDisplay
           totalXp={dog.total_xp ?? 0}
-          currentLevel={dog.current_level ?? 1}
+          currentLevel={currentLevel}
         />
       </div>
 
@@ -125,6 +128,7 @@ export default async function DashboardPage() {
         userId={user.id}
         freezeUsedTotal={freezeUsedCount ?? 0}
         freezeRemaining={freezeAvailable}
+        currentLevel={currentLevel}
       />
 
       {nextLesson && (
@@ -136,6 +140,7 @@ export default async function DashboardPage() {
             lessonId={nextLesson.id}
             title={nextLesson.title}
             skillName={(nextLesson.skills as { name: string })?.name ?? ""}
+            currentLevel={currentLevel}
           />
           <div className="mt-3 flex items-center justify-center gap-4">
             {isReview && (
