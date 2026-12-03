@@ -15,6 +15,7 @@ import {
   effectiveFreezesRemainingFromRow,
 } from "@/lib/gamification/streaks";
 import { FreezeUsedGate } from "@/components/dashboard/freeze-used-gate";
+import { liveDogs, resolveActiveDog } from "@/lib/dogs/archive";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -44,8 +45,9 @@ export default async function DashboardPage() {
     redirect("/onboarding");
   }
 
-  const activeDogId = profile?.active_dog_id ?? allDogs[0].id;
-  const dog = allDogs.find((d) => d.id === activeDogId) ?? allDogs[0];
+  // Archived dogs are kept but never shown here or offered in the switcher.
+  const dog = resolveActiveDog(allDogs, profile?.active_dog_id) ?? allDogs[0];
+  const switcherDogs = liveDogs(allDogs);
 
   const [{ data: completions }, { data: sessionRatings }, { data: recentSessions }, { data: dogStreakRows }, { count: freezeUsedCount }] = await Promise.all([
     supabase.from("lesson_completions").select("lesson_id").eq("dog_id", dog.id),
@@ -155,7 +157,7 @@ export default async function DashboardPage() {
           </p>
           <DogSwitcher
             activeDogId={dog.id}
-            dogs={allDogs.map((d) => ({ id: d.id, name: d.name }))}
+            dogs={switcherDogs.map((d) => ({ id: d.id, name: d.name }))}
           />
         </div>
         <Link href="/profile">

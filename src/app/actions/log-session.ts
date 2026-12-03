@@ -67,6 +67,7 @@ export async function logSession(formData: {
       .from("dogs")
       .select("id")
       .eq("user_id", user.id)
+      .is("archived_at", null)
       .order("created_at")
       .limit(1)
       .single();

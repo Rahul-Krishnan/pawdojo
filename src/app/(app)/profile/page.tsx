@@ -9,6 +9,17 @@ import { EditDogForm } from "@/components/profile/edit-dog-form";
 import { DeleteDogButton } from "@/components/profile/delete-dog-button";
 import { ActivateDogButton } from "@/components/profile/activate-dog-button";
 import { TimezoneSelector } from "@/components/profile/timezone-selector";
+import { ArchiveDogButton } from "@/components/profile/archive-dog-button";
+import { isArchived, liveDogs, resolveActiveDog } from "@/lib/dogs/archive";
+
+function formatArchivedDate(archivedAt: string, timezone: string): string {
+  return new Date(archivedAt).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: timezone,
+  });
+}
 
 function formatAge(birthday: string | null): string {
   if (!birthday) return "Good dog";
@@ -38,7 +49,12 @@ export default async function ProfilePage() {
     supabase.from("dogs").select("*").eq("user_id", user.id).order("created_at"),
   ]);
 
-  const activeDogId = profile?.active_dog_id ?? allDogs?.[0]?.id;
+  const dogs = liveDogs(allDogs ?? []);
+  const archivedDogs = (allDogs ?? []).filter(isArchived);
+  const activeDogId = resolveActiveDog(allDogs ?? [], profile?.active_dog_id)?.id;
+  // The last unarchived dog can be neither archived nor deleted: there must
+  // always be a dog to train.
+  const isLastLiveDog = dogs.length <= 1;
 
   return (
     <div className="px-4 pt-6 pb-4">
@@ -49,7 +65,7 @@ export default async function ProfilePage() {
           Dogs
         </h2>
         <div className="space-y-3">
-          {(allDogs ?? []).map((dog) => {
+          {dogs.map((dog) => {
             const isActive = dog.id === activeDogId;
             return (
               <div
@@ -83,10 +99,13 @@ export default async function ProfilePage() {
                     </div>
                   </ActivateDogButton>
                   <div className="flex items-center gap-3 shrink-0">
+                    {!isLastLiveDog && (
+                      <ArchiveDogButton dogId={dog.id} dogName={dog.name} archived={false} />
+                    )}
                     <DeleteDogButton
                       dogId={dog.id}
                       dogName={dog.name}
-                      isLastDog={(allDogs ?? []).length <= 1}
+                      isLastDog={isLastLiveDog}
                     />
                     <EditDogForm
                       dogId={dog.id}
@@ -107,6 +126,43 @@ export default async function ProfilePage() {
           + Add Another Dog
         </Link>
       </section>
+
+      {archivedDogs.length > 0 && (
+        <section className="mb-6">
+          <h2 className="mb-1 text-sm font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+            Archived
+          </h2>
+          <p className="mb-3 text-xs text-gray-400 dark:text-gray-500">
+            Hidden from the dashboard. Their training history is kept.
+          </p>
+          <div className="space-y-3">
+            {archivedDogs.map((dog) => (
+              <div
+                key={dog.id}
+                className="rounded-2xl border border-gray-100 dark:border-dark-border bg-surface-elevated dark:bg-dark-elevated p-5"
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-4 opacity-60">
+                    <Image src="/images/logo.svg" alt="" width={40} height={40} />
+                    <div>
+                      <h3 className="text-base font-bold font-heading text-gray-900 dark:text-gray-50">
+                        {dog.name}
+                      </h3>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">
+                        Archived {formatArchivedDate(dog.archived_at, profile?.timezone ?? "UTC")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <ArchiveDogButton dogId={dog.id} dogName={dog.name} archived />
+                    <DeleteDogButton dogId={dog.id} dogName={dog.name} isLastDog={false} />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="mb-6 rounded-2xl border border-gray-100 dark:border-dark-border bg-surface-elevated dark:bg-dark-elevated p-5">
         <div className="flex items-start justify-between">

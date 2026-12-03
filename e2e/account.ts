@@ -255,7 +255,7 @@ export async function resetAccount(
   must(
     await admin
       .from("dogs")
-      .update({ total_xp: 0, current_level: 1 })
+      .update({ total_xp: 0, current_level: 1, archived_at: null })
       .eq("id", dogId)
       .select("id"),
     "reset dog"

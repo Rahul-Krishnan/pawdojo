@@ -13,6 +13,7 @@ import {
   effectiveCurrentStreakFromRow,
   effectiveFreezesRemainingFromRow,
 } from "@/lib/gamification/streaks";
+import { resolveActiveDog } from "@/lib/dogs/archive";
 
 export default async function ProgressPage() {
   const supabase = await createClient();
@@ -28,21 +29,20 @@ export default async function ProgressPage() {
     { data: lessons },
     { data: achievements },
     { data: allAchievementDefs },
-    { data: activeDogRow },
+    { data: userDogs },
   ] = await Promise.all([
     supabase.from("user_profiles").select("*").eq("id", user.id).single(),
     supabase.from("skills").select("*").order("sort_order"),
     supabase.from("lessons").select("id, skill_id, path_order, title").order("path_order"),
     supabase.from("user_achievements").select("*, achievement_definitions(*)").eq("user_id", user.id),
     supabase.from("achievement_definitions").select("*").order("sort_order"),
-    supabase.from("dogs").select("*").eq("user_id", user.id).order("created_at").limit(1),
+    supabase.from("dogs").select("*").eq("user_id", user.id).order("created_at"),
   ]);
 
-  const activeDogId = profile?.active_dog_id ?? activeDogRow?.[0]?.id;
-
-  const activeDog = activeDogId
-    ? (await supabase.from("dogs").select("*").eq("id", activeDogId).single()).data
-    : activeDogRow?.[0] ?? null;
+  // Same choice of dog as the dashboard: the stored active dog unless it is
+  // archived, otherwise the first one that is not.
+  const activeDog = resolveActiveDog(userDogs ?? [], profile?.active_dog_id);
+  const activeDogId = activeDog?.id;
 
   const [{ data: completions }, { count: totalSessions }, { data: sessionRatings }, { data: dogStreakRows }] = activeDogId
     ? await Promise.all([
