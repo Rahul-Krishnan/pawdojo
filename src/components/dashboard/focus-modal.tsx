@@ -1,17 +1,19 @@
 "use client";
 
-import Image from "next/image";
 import { motion } from "motion/react";
+import { BeltDog } from "@/components/shared/belt-dog";
 
 export function FocusModal({
   currentStreak,
   longestStreak,
   freezeAvailable,
+  currentLevel,
   onClose,
 }: {
   currentStreak: number;
   longestStreak: number;
   freezeAvailable: number;
+  currentLevel: number;
   onClose: () => void;
 }) {
   return (
@@ -43,7 +45,7 @@ export function FocusModal({
         </div>
 
         <div className="flex items-center justify-center mb-6">
-          <Image src="/images/focus.svg" alt="" width={128} height={128} className="dark:brightness-90" />
+          <BeltDog pose="sit" level={currentLevel} size={128} className="dark:brightness-90" />
         </div>
 
         <div className="space-y-3">

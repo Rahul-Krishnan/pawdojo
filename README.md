@@ -98,7 +98,7 @@ npm run lint     # ESLint over src/
 ```
 
 - **Unit tests** (Vitest, jsdom) live in `tests/`. They run headless with no external services and are what CI executes.
-- **E2E tests** (Playwright) live in `e2e/` and drive a real browser against `http://localhost:3000`. They need the dev server running and a seeded Supabase instance plus the `E2E_TEST_*` credentials, so they are not part of CI.
+- **E2E tests** (Playwright) live in `e2e/` and drive a real browser against `http://localhost:3000` (set `E2E_BASE_URL` to use a dev server on another port). They need the dev server running and a seeded Supabase instance plus the `E2E_TEST_*` credentials, so they are not part of CI.
 
 CI (`.github/workflows/ci.yml`) runs on pull requests to `main` and executes `npm ci`, `npm run lint`, and `npm test` on Node 22. It does not run Playwright or a production build, and has no Supabase.
 

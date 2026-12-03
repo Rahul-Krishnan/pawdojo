@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
 import { UserIcon, CheckIcon } from "@/components/icons";
 import { SettingsPanel } from "@/components/profile/settings-panel";
@@ -9,6 +8,7 @@ import { EditDogForm } from "@/components/profile/edit-dog-form";
 import { DeleteDogButton } from "@/components/profile/delete-dog-button";
 import { ActivateDogButton } from "@/components/profile/activate-dog-button";
 import { TimezoneSelector } from "@/components/profile/timezone-selector";
+import { BeltDog } from "@/components/shared/belt-dog";
 
 function formatAge(birthday: string | null): string {
   if (!birthday) return "Good dog";
@@ -63,7 +63,7 @@ export default async function ProfilePage() {
                 <div className="flex items-start justify-between">
                   <ActivateDogButton dogId={dog.id} isActive={isActive}>
                     <div className="flex items-center gap-4">
-                      <Image src="/images/logo.svg" alt="" width={56} height={56} />
+                      <BeltDog pose="bow" level={dog.current_level ?? 1} size={56} />
                       <div>
                         <div className="flex items-center gap-2">
                           <h3 className="text-lg font-bold font-heading text-gray-900 dark:text-gray-50">{dog.name}</h3>

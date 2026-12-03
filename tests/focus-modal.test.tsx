@@ -10,6 +10,7 @@ describe("FocusModal", () => {
         currentStreak={5}
         longestStreak={12}
         freezeAvailable={0}
+        currentLevel={1}
         onClose={vi.fn()}
       />
     );
@@ -25,6 +26,7 @@ describe("FocusModal", () => {
         currentStreak={5}
         longestStreak={12}
         freezeAvailable={0}
+        currentLevel={1}
         onClose={vi.fn()}
       />
     );
@@ -38,6 +40,7 @@ describe("FocusModal", () => {
         currentStreak={5}
         longestStreak={12}
         freezeAvailable={2}
+        currentLevel={1}
         onClose={vi.fn()}
       />
     );
@@ -52,6 +55,7 @@ describe("FocusModal", () => {
         currentStreak={0}
         longestStreak={0}
         freezeAvailable={0}
+        currentLevel={1}
         onClose={onClose}
       />
     );

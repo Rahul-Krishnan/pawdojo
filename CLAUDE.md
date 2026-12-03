@@ -11,5 +11,6 @@ Domain: pawdojo.app
 - `src/stores/` — Zustand state management
 - `src/app/actions/` — Server actions
 - `supabase/` — Migrations and seed SQL
+- `scripts/` — One-off generators (belt-coloured mascot images)
 - `tests/` — Vitest unit tests
 - `e2e/` — Playwright e2e tests
