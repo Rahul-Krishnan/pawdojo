@@ -14,10 +14,17 @@ export async function logSession(formData: {
   notes: string;
   isRetake?: boolean;
 }) {
+  // Phase timings for one log, written to the function log on success. The
+  // success card waits on this whole action, so this is the number to watch.
+  const startedAt = performance.now();
+  const sinceStart = () => Math.round(performance.now() - startedAt);
+
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  const authMs = sinceStart();
 
   if (!user) {
     return { error: "Not authenticated" };
@@ -122,6 +129,8 @@ export async function logSession(formData: {
     return { error: "Failed to log session. Please try again." };
   }
 
+  const sessionInsertedMs = sinceStart();
+
   // Streak and XP read neither of these writes, so they all start together.
   // The pipeline holds its achievement check, which counts completions, until
   // both have landed.
@@ -143,6 +152,11 @@ export async function logSession(formData: {
       timezone: profileData?.timezone,
     },
     bookkeeping
+  );
+
+  console.log(
+    "logSession timing",
+    JSON.stringify({ authMs, sessionInsertedMs, totalMs: sinceStart() })
   );
 
   revalidatePath("/dashboard");
