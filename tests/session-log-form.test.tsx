@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 
 const logSession = vi.fn();
 const push = vi.fn();
@@ -146,5 +146,55 @@ describe("SessionLogForm", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("gives the button back with a message when the server action throws", async () => {
+    logSession.mockRejectedValue(new Error("network down"));
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
+
+    expect(
+      await screen.findByText("Something went wrong logging your session. Please try again.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /I trained my dog/ })).not.toBeDisabled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("stops waiting after 15 seconds and warns the session may have been saved", async () => {
+    vi.useFakeTimers();
+    try {
+      logSession.mockReturnValue(new Promise(() => {}));
+      renderForm();
+      fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
+      expect(screen.getByRole("button", { name: "Logging..." })).toBeDisabled();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(14999);
+      });
+      expect(screen.getByRole("button", { name: "Logging..." })).toBeDisabled();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(screen.getByText(/Your session may still have been saved/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /I trained my dog/ })).not.toBeDisabled();
+      expect(push).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("clears the previous error when the form is submitted again", async () => {
+    logSession.mockRejectedValueOnce(new Error("network down"));
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
+    await screen.findByText("Something went wrong logging your session. Please try again.");
+
+    fireEvent.click(screen.getByRole("button", { name: /I trained my dog/ }));
+
+    expect(await screen.findByText("Session logged!")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Something went wrong logging your session. Please try again.")
+    ).not.toBeInTheDocument();
   });
 });
