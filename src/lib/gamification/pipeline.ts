@@ -9,6 +9,9 @@ export type SessionData = {
   lessonId: string | null;
   skillId: string | null;
   rating: number;
+  // The user's stored timezone, when the caller has already read the profile.
+  // Leave it undefined and the handlers read it themselves.
+  timezone?: string | null;
 };
 
 export type PipelineResult = {
@@ -18,13 +21,18 @@ export type PipelineResult = {
 };
 
 export async function runGamificationPipeline(
-  data: SessionData
+  data: SessionData,
+  // Writes the caller started that the achievement check reads (the lesson
+  // completion, for one). They run alongside streak and XP instead of ahead of
+  // them, and the achievement check waits for all of it.
+  prerequisites: PromiseLike<unknown>[] = []
 ): Promise<PipelineResult> {
   // Streak and XP are independent of each other (XP never reads the streak),
   // so they run together. Achievements read both results, so they run last.
   const [streakResult, xpResult] = await Promise.all([
     handleStreakUpdate(data),
     handleXPAward(data),
+    ...prerequisites,
   ]);
   const achievementResult = await handleAchievementCheck(data);
 

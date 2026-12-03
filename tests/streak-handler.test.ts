@@ -180,4 +180,23 @@ describe("handleStreakUpdate", () => {
     // Yesterday (UTC) + today => consecutive day, so the stored 4 becomes 5.
     expect(update?.payload?.current_streak).toBe(5);
   });
+
+  it("uses the timezone the caller passed and does not read the profile again", async () => {
+    fake.current = makeFakeAdmin({
+      dogStreakRow: null,
+      profile: { timezone: "UTC" },
+    });
+    const from = vi.spyOn(fake.current, "from");
+
+    const result = await handleStreakUpdate({ ...session, timezone: "Asia/Tokyo" });
+
+    expect(result.streakUpdated).toBe(true);
+    expect(from.mock.calls.map(([table]) => table)).not.toContain("user_profiles");
+    const update = fake.current.writes.find(
+      (w) => w.table === "dog_streaks" && w.op === "update"
+    );
+    expect(update?.payload?.last_streak_date).toBe(
+      new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tokyo" })
+    );
+  });
 });

@@ -90,4 +90,32 @@ describe("runGamificationPipeline", () => {
     expect(handleXPAward).toHaveBeenCalledWith(data);
     expect(handleAchievementCheck).toHaveBeenCalledWith(data);
   });
+
+  it("holds the achievement check until the caller's own writes have landed", async () => {
+    const order: string[] = [];
+    handleStreakUpdate.mockResolvedValue({ streakUpdated: false });
+    handleXPAward.mockResolvedValue({ xpAwarded: 0 });
+    handleAchievementCheck.mockImplementation(async () => {
+      order.push("achievement");
+      return { achievementsUnlocked: [] };
+    });
+
+    // A write that is still in flight after streak and XP have both finished.
+    let finishWrite = () => {};
+    const slowWrite = new Promise<void>((resolve) => {
+      finishWrite = () => {
+        order.push("write");
+        resolve();
+      };
+    });
+
+    const run = runGamificationPipeline(data, [slowWrite]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(handleAchievementCheck).not.toHaveBeenCalled();
+
+    finishWrite();
+    await run;
+
+    expect(order).toEqual(["write", "achievement"]);
+  });
 });

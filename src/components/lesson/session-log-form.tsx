@@ -23,6 +23,26 @@ const durationOptions = [
   { label: "Long", sub: "10+ min", value: 10 },
 ];
 
+// A log normally returns in about a second. Past this the request has stalled,
+// and the form gives the button back instead of waiting on it forever.
+const SUBMIT_TIMEOUT_MS = 15000;
+
+// The server action cannot be cancelled, so a log that timed out here may
+// still have been saved. The message says so, to head off a duplicate.
+const TIMEOUT_MESSAGE =
+  "This is taking longer than usual. Your session may still have been saved, so check your recent sessions before trying again.";
+const FAILURE_MESSAGE = "Something went wrong logging your session. Please try again.";
+
+type LogSessionResponse = Awaited<ReturnType<typeof logSession>>;
+
+function withTimeout(request: Promise<LogSessionResponse>) {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), SUBMIT_TIMEOUT_MS);
+  });
+  return Promise.race([request, timeout]).finally(() => clearTimeout(timer));
+}
+
 export function SessionLogForm({
   lessonId,
   skillId,
@@ -52,16 +72,32 @@ export function SessionLogForm({
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setLoading(true);
+    setError(null);
 
-    const response = await logSession({
-      lessonId,
-      skillId,
-      rating,
-      reps,
-      durationMin,
-      notes,
-      isRetake,
-    });
+    let response: LogSessionResponse | "timeout";
+    try {
+      response = await withTimeout(
+        logSession({
+          lessonId,
+          skillId,
+          rating,
+          reps,
+          durationMin,
+          notes,
+          isRetake,
+        })
+      );
+    } catch {
+      setError(FAILURE_MESSAGE);
+      setLoading(false);
+      return;
+    }
+
+    if (response === "timeout") {
+      setError(TIMEOUT_MESSAGE);
+      setLoading(false);
+      return;
+    }
 
     if (response.error) {
       setError(response.error);
