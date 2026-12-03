@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
+import { isArchived } from "@/lib/dogs/archive";
 
 export async function switchDog(dogId: string) {
   const supabase = await createClient();
@@ -16,13 +17,17 @@ export async function switchDog(dogId: string) {
 
   const { data: dog } = await supabase
     .from("dogs")
-    .select("id")
+    .select("id, archived_at")
     .eq("id", dogId)
     .eq("user_id", user.id)
     .single();
 
   if (!dog) {
     return { error: "Dog not found" };
+  }
+
+  if (isArchived(dog)) {
+    return { error: "This dog is archived. Unarchive it first." };
   }
 
   const admin = createAdminClient();

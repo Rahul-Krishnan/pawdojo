@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
+import { planDelete } from "@/lib/dogs/archive";
 
 export async function deleteDog(dogId: string) {
   const supabase = await createClient();
@@ -16,19 +17,12 @@ export async function deleteDog(dogId: string) {
 
   const { data: userDogs } = await supabase
     .from("dogs")
-    .select("id")
-    .eq("user_id", user.id);
+    .select("id, archived_at")
+    .eq("user_id", user.id)
+    .order("created_at");
 
   if (!userDogs || userDogs.length === 0) {
     return { error: "No dogs found" };
-  }
-
-  if (userDogs.length <= 1) {
-    return { error: "You can't delete your only dog" };
-  }
-
-  if (!userDogs.some((dog) => dog.id === dogId)) {
-    return { error: "Dog not found" };
   }
 
   const admin = createAdminClient();
@@ -39,14 +33,16 @@ export async function deleteDog(dogId: string) {
     .eq("id", user.id)
     .single();
 
-  if (profile?.active_dog_id === dogId) {
-    const otherDog = userDogs.find((dog) => dog.id !== dogId);
-    if (otherDog) {
-      await admin
-        .from("user_profiles")
-        .update({ active_dog_id: otherDog.id, updated_at: new Date().toISOString() })
-        .eq("id", user.id);
-    }
+  // An archived dog can always be deleted. An unarchived one cannot be the
+  // last: the account would be left with nothing to train.
+  const plan = planDelete(userDogs, dogId, profile?.active_dog_id);
+  if ("error" in plan) return { error: plan.error };
+
+  if (plan.nextActiveDogId) {
+    await admin
+      .from("user_profiles")
+      .update({ active_dog_id: plan.nextActiveDogId, updated_at: new Date().toISOString() })
+      .eq("id", user.id);
   }
 
   // Delete the dog (cascades to dog_skill_progress, lesson_completions, training_sessions via FK)

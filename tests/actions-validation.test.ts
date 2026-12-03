@@ -58,6 +58,9 @@ function makeQuery(tableData: TableData | undefined) {
     eq() {
       return q;
     },
+    is() {
+      return q;
+    },
     order() {
       return q;
     },
