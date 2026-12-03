@@ -49,7 +49,9 @@ describe("DogForm (onboarding)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start Training" }));
 
     await waitFor(() => expect(createDog).toHaveBeenCalled());
-    expect(createDog).toHaveBeenCalledWith({ name: "Rex", breed: null, birthday: null });
+    expect(createDog).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Rex", breed: null, birthday: null })
+    );
   });
 
   it("renders a validation error returned by the server action", async () => {
@@ -60,6 +62,22 @@ describe("DogForm (onboarding)", () => {
 
     await waitFor(() =>
       expect(screen.getByText("Dog name is required")).toBeInTheDocument()
+    );
+  });
+
+  // Found by e2e exploration (2026-12-02): every account stayed on the UTC
+  // default, so streak days rolled over at 4pm Pacific. The onboarding form
+  // sends the browser's timezone so the server can set it for a first dog.
+  it("sends the browser timezone with the new dog", async () => {
+    const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    render(<DogForm />);
+    fireEvent.change(screen.getByLabelText(/Dog.s name/), { target: { value: "Biscuit" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start Training" }));
+
+    await waitFor(() => expect(createDog).toHaveBeenCalledTimes(1));
+    expect(browserZone).toBeTruthy();
+    expect(createDog).toHaveBeenCalledWith(
+      expect.objectContaining({ timezone: browserZone })
     );
   });
 });

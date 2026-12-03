@@ -1,6 +1,7 @@
 import { test, expect } from "playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { TEST_EMAIL, TEST_PASSWORD } from "./helpers";
+import { loadE2EEnv } from "./env";
 
 // Visual regression test for RK-6: the "Saves Remaining" count must deplete
 // one save per missed day at read time, even though the stored
@@ -68,11 +69,9 @@ function seedMissedDayWithSave(): StreakRow {
 }
 
 test.beforeAll(async () => {
-  // Playwright runs in its own process and does not load .env.local; the app
-  // does. Load it here so the service-role admin client can connect.
-  (process as unknown as { loadEnvFile: (p: string) => void }).loadEnvFile(
-    ".env.local"
-  );
+  // Playwright runs in its own process and does not load env files; the app
+  // does. Load them here so the service-role admin client can connect.
+  loadE2EEnv();
 
   admin = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -135,7 +134,7 @@ test.describe("saves deplete visually across a missed day (RK-6)", () => {
     await login(page);
 
     // The streak card is the button labelled "day focus".
-    const streakCard = page.locator('button:has-text(/days? focus/)');
+    const streakCard = page.locator("button", { hasText: /days? focus/ });
     await expect(streakCard).toBeVisible();
 
     // Phase 1 - activity today, zero missed days. Stored freeze_available is 2,
@@ -172,7 +171,7 @@ test.describe("saves / streak-freeze lifecycle (RK-9)", () => {
 
     // The streak card is the button labelled "day focus". With one missed day
     // but a save available, the stored streak (6) must still render (not 0).
-    const streakCard = page.locator('button:has-text(/days? focus/)');
+    const streakCard = page.locator("button", { hasText: /days? focus/ });
     await expect(streakCard).toBeVisible();
     await expect(streakCard.locator("span").first()).toHaveText("6");
 
@@ -195,7 +194,7 @@ test.describe("saves / streak-freeze lifecycle (RK-9)", () => {
 
     // Open the focus modal from the streak card and confirm both the surviving
     // current focus (6 days) and the Saves Remaining row (1) are present.
-    await page.locator('button:has-text(/days? focus/)').click();
+    await page.locator("button", { hasText: /days? focus/ }).click();
     const currentFocusRow = page.locator('div:has(> p:text("Current Focus"))');
     await expect(currentFocusRow).toContainText("6");
 

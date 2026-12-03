@@ -1,5 +1,5 @@
 import { test, expect } from "playwright/test";
-import { login } from "./helpers";
+import { collectPageErrors, login } from "./helpers";
 
 test.describe("Pawdojo app", () => {
   test("landing page shows logo and get started button", async ({ page }) => {
@@ -177,5 +177,27 @@ test.describe("Pawdojo app", () => {
     if (await page.locator('a[href^="/lesson/"]').count() > 0) {
       await expect(skipButton).toBeVisible();
     }
+  });
+
+  // Regression: the skill radar's coordinates differed between the server and
+  // the browser in the last floating-point digit, so /progress logged a React
+  // hydration mismatch on every load.
+  test("signed-in pages render without console errors or hydration mismatches", async ({
+    page,
+  }) => {
+    const errors = collectPageErrors(page);
+    await login(page);
+
+    for (const route of ["/dashboard", "/progress", "/profile", "/onboarding"]) {
+      await page.goto(route, { waitUntil: "networkidle" });
+      await expect(page.locator("h1").first()).toBeVisible();
+    }
+    await page.goto("/dashboard");
+    await page.locator('a[href^="/lesson/"]').first().click();
+    await page.waitForURL("**/lesson/**");
+    await expect(page.locator("article")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    expect(errors).toEqual([]);
   });
 });

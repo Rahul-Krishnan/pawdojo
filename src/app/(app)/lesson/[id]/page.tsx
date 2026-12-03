@@ -45,7 +45,9 @@ export default async function LessonPage({
   const sessionsQuery = supabase
     .from("training_sessions")
     .select("id, rating, notes, logged_at, reps, duration_min")
-    .eq("skill_id", skillId)
+    // This lesson's sessions only. Filtering by skill mixed in the sessions of
+    // every other lesson in the skill.
+    .eq("lesson_id", id)
     .order("logged_at", { ascending: false })
     .limit(10);
 

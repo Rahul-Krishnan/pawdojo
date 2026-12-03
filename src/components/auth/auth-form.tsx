@@ -7,11 +7,15 @@ import { motion } from "motion/react";
 
 type Mode = "login" | "signup" | "forgot";
 
-export function AuthForm() {
+export function AuthForm({
+  initialError = null,
+}: {
+  initialError?: string | null;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<Mode>("login");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -100,6 +104,7 @@ export function AuthForm() {
       )}
       {error && (
         <motion.p
+          role="alert"
           initial={{ opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
           className="rounded-lg bg-red-50 dark:bg-red-950/30 px-3 py-2 text-sm text-red-600 dark:text-red-400"

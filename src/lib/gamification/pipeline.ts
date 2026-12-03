@@ -20,10 +20,12 @@ export type PipelineResult = {
 export async function runGamificationPipeline(
   data: SessionData
 ): Promise<PipelineResult> {
-  // Run handlers in sequence: streak first (updates current_streak),
-  // then XP (updates total_xp), then achievements (reads both).
-  const streakResult = await handleStreakUpdate(data);
-  const xpResult = await handleXPAward(data);
+  // Streak and XP are independent of each other (XP never reads the streak),
+  // so they run together. Achievements read both results, so they run last.
+  const [streakResult, xpResult] = await Promise.all([
+    handleStreakUpdate(data),
+    handleXPAward(data),
+  ]);
   const achievementResult = await handleAchievementCheck(data);
 
   return {

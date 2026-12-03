@@ -1,6 +1,7 @@
 import { test, expect } from "playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { TEST_EMAIL, TEST_PASSWORD } from "./helpers";
+import { loadE2EEnv } from "./env";
 
 // Visual regression test for RK-5: the streak must read as 0 once a day is
 // missed, even though the stored dog_streaks.current_streak value is stale
@@ -32,11 +33,9 @@ function staleDateFor(timezone: string): string {
 }
 
 test.beforeAll(async () => {
-  // Playwright runs in its own process and does not load .env.local; the app
-  // does. Load it here so the service-role admin client can connect.
-  (process as unknown as { loadEnvFile: (p: string) => void }).loadEnvFile(
-    ".env.local"
-  );
+  // Playwright runs in its own process and does not load env files; the app
+  // does. Load them here so the service-role admin client can connect.
+  loadE2EEnv();
 
   admin = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -111,7 +110,7 @@ test.describe("streak resets visually after a missed day (RK-5)", () => {
 
     // The streak card is the button labelled "day focus". Its big number is
     // the current streak. Stored value is a stale 7; it must render as 0.
-    const streakCard = page.locator('button:has-text(/days? focus/)');
+    const streakCard = page.locator("button", { hasText: /days? focus/ });
     await expect(streakCard).toBeVisible();
     await expect(streakCard.locator("span").first()).toHaveText("0");
     // No saves were available, so the line shows the zero state.

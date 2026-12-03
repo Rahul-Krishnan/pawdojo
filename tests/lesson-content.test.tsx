@@ -62,6 +62,14 @@ describe("LessonContent", () => {
     expect(screen.getByText("Practiced 2 times")).toBeInTheDocument();
   });
 
+  // A lesson completed before sessions recorded their lesson (migration 013)
+  // has no sessions of its own; "Practiced 0 times" would read as a bug.
+  it("shows Completed when a completed lesson has no recorded sessions", () => {
+    renderContent({ isCompleted: true, sessions: [] });
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.queryByText(/Practiced 0/)).not.toBeInTheDocument();
+  });
+
   it("does not render the session history section when there are no sessions", () => {
     renderContent({ sessions: [] });
     expect(screen.queryByText(/Session History \(/)).not.toBeInTheDocument();
